@@ -1,0 +1,385 @@
+package ru.school.timetable.ui.screens
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import ru.school.timetable.R
+import ru.school.timetable.domain.model.SignalKind
+import ru.school.timetable.ui.DiagnosticsUiData
+import ru.school.timetable.ui.MainViewModel
+import ru.school.timetable.ui.components.SectionCard
+import ru.school.timetable.ui.components.StateCheck
+import ru.school.timetable.ui.components.batteryOptimizationIgnored
+import ru.school.timetable.ui.components.batteryOptimizationIntent
+import ru.school.timetable.ui.components.exactAlarmSettingsIntent
+import ru.school.timetable.ui.components.exactAlarmsGranted
+import ru.school.timetable.ui.components.formatClock
+import ru.school.timetable.ui.components.notificationSettingsIntent
+import ru.school.timetable.ui.components.notificationsGranted
+import ru.school.timetable.ui.components.rememberSystemState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+
+@Composable
+fun DiagnosticsScreen(
+    viewModel: MainViewModel,
+    showMessage: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val notificationGranted = rememberSystemState { notificationsGranted(context) }
+    val exactGranted = rememberSystemState { exactAlarmsGranted(context) }
+    val batteryIgnored = rememberSystemState { batteryOptimizationIgnored(context) }
+    var refreshTick by remember { mutableIntStateOf(0) }
+    var data by remember { mutableStateOf<DiagnosticsUiData?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var testing by remember { mutableStateOf(false) }
+
+    val msgSignalPlayed = stringResource(R.string.message_test_signal_played)
+    val msgSignalSkipped = stringResource(R.string.message_test_signal_skipped)
+    val msgExported = stringResource(R.string.message_exported)
+    val msgExportFailed = stringResource(R.string.message_export_failed)
+    val msgImported = stringResource(R.string.message_imported)
+    val msgImportFailed = stringResource(R.string.message_import_failed)
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshTick++ }
+
+    LaunchedEffect(refreshTick) {
+        loading = true
+        data = runCatching { viewModel.buildDiagnostics() }.getOrNull()
+        loading = false
+    }
+
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = viewModel.exportBackup()
+            result.onSuccess { text ->
+                val written = runCatching {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { stream ->
+                            stream.write(text.toByteArray(Charsets.UTF_8))
+                        } ?: error("No output stream")
+                    }
+                }.isSuccess
+                showMessage(if (written) msgExported else msgExportFailed)
+                if (written) refreshTick++
+            }.onFailure {
+                showMessage(msgExportFailed)
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val raw = runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }
+            }.getOrNull()
+            if (raw.isNullOrBlank()) {
+                showMessage(msgImportFailed)
+                return@launch
+            }
+            val result = viewModel.importBackup(raw.take(5_000_000))
+            if (result.isSuccess) {
+                showMessage(msgImported)
+                refreshTick++
+            } else {
+                showMessage(msgImportFailed)
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        SectionCard(title = stringResource(R.string.diagnostics_permissions)) {
+            StateCheck(
+                title = stringResource(R.string.diagnostics_notifications),
+                ok = notificationGranted,
+                detail = stringResource(
+                    if (notificationGranted) R.string.diagnostics_granted
+                    else R.string.diagnostics_denied,
+                ),
+            )
+            if (!notificationGranted) {
+                OutlinedButton(
+                    onClick = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            runCatching { context.startActivity(notificationSettingsIntent(context)) }
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.permission_notifications_action))
+                }
+            }
+            StateCheck(
+                title = stringResource(R.string.diagnostics_exact),
+                ok = exactGranted,
+                detail = stringResource(
+                    if (exactGranted) R.string.diagnostics_exact_yes
+                    else R.string.diagnostics_exact_no,
+                ),
+            )
+            if (!exactGranted) {
+                OutlinedButton(
+                    onClick = {
+                        exactAlarmSettingsIntent(context)?.let {
+                            runCatching { context.startActivity(it) }
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.permission_exact_action))
+                }
+            }
+            StateCheck(
+                title = stringResource(R.string.diagnostics_battery),
+                ok = batteryIgnored,
+                detail = stringResource(
+                    if (batteryIgnored) R.string.diagnostics_battery_ok
+                    else R.string.diagnostics_battery_no,
+                ),
+            )
+            if (!batteryIgnored) {
+                OutlinedButton(
+                    onClick = {
+                        runCatching { context.startActivity(batteryOptimizationIntent(context)) }
+                    },
+                ) {
+                    Text(stringResource(R.string.battery_action))
+                }
+            }
+        }
+
+        SectionCard(title = stringResource(R.string.diagnostics_alarms)) {
+            if (loading) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.height(24.dp))
+                    Text(stringResource(R.string.diagnostics_loading))
+                }
+            } else {
+                val snapshot = data
+                if (snapshot == null) {
+                    Text(
+                        text = stringResource(R.string.diagnostics_load_failed),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                } else {
+                    DiagnosticLine(
+                        label = stringResource(R.string.diagnostics_exact),
+                        value = stringResource(
+                            if (snapshot.plan.exactAllowed) R.string.diagnostics_exact_yes
+                            else R.string.diagnostics_exact_no,
+                        ),
+                    )
+                    DiagnosticLine(
+                        label = stringResource(R.string.diagnostics_next_boundary),
+                        value = snapshot.plan.boundaryAt?.let(::formatDateTime)
+                            ?: stringResource(R.string.diagnostics_none),
+                    )
+                    val window = snapshot.plan.activeWindow
+                    DiagnosticLine(
+                        label = stringResource(R.string.diagnostics_window),
+                        value = if (window == null) {
+                            stringResource(R.string.diagnostics_none)
+                        } else {
+                            "${formatDateTime(window.start)} – ${formatDateTime(window.end)}"
+                        },
+                    )
+                    DiagnosticLine(
+                        label = stringResource(R.string.diagnostics_signal_count),
+                        value = snapshot.plan.signals.size.toString(),
+                    )
+                    DiagnosticLine(
+                        label = stringResource(R.string.diagnostics_wakeups),
+                        value = stringResource(
+                            R.string.diagnostics_wakeups_value,
+                            snapshot.estimatedWakeupsPerDay,
+                            snapshot.lessonCount,
+                        ),
+                    )
+                    if (snapshot.estimatedWakeupsPerDay > 40) {
+                        Text(
+                            text = stringResource(R.string.diagnostics_wakeups_excess),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    val sortedSignals = snapshot.plan.signals.sortedBy { it.occurrence.time }
+                    if (sortedSignals.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.diagnostics_signals_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        sortedSignals.forEach { planned ->
+                            val kind = when (planned.rule.kind) {
+                                SignalKind.LESSON_END -> stringResource(R.string.signal_lesson_end)
+                                SignalKind.LESSON_START -> stringResource(R.string.signal_lesson_start)
+                                SignalKind.BREAK_START -> stringResource(R.string.signal_break_start)
+                                SignalKind.BREAK_END -> stringResource(R.string.signal_break_end)
+                            }
+                            DiagnosticLine(
+                                label = "$kind · ${planned.rule.offsetMinutes} мин",
+                                value = formatDateTime(planned.occurrence.time),
+                            )
+                        }
+                    }
+                    TextButton(onClick = { refreshTick++ }) {
+                        Text(stringResource(R.string.action_refresh))
+                    }
+                }
+            }
+        }
+
+        SectionCard(title = stringResource(R.string.diagnostics_energy)) {
+            Text(
+                text = stringResource(R.string.diagnostics_energy_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.diagnostics_fgs_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Button(
+                onClick = {
+                    scope.launch {
+                        testing = true
+                        val played = runCatching { viewModel.playTestSignal() }.getOrDefault(false)
+                        testing = false
+                        showMessage(if (played) msgSignalPlayed else msgSignalSkipped)
+                    }
+                },
+                enabled = !testing,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    if (testing) stringResource(R.string.diagnostics_testing)
+                    else stringResource(R.string.diagnostics_test_signal),
+                )
+            }
+        }
+
+        SectionCard(title = stringResource(R.string.diagnostics_backup)) {
+            Text(
+                text = stringResource(R.string.diagnostics_backup_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        exportLauncher.launch("timetable-backup.json")
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.diagnostics_export))
+                }
+                OutlinedButton(
+                    onClick = {
+                        importLauncher.launch(arrayOf("application/json", "text/plain"))
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.diagnostics_import))
+                }
+            }
+            Text(
+                text = stringResource(R.string.diagnostics_import_warning),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun DiagnosticLine(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+private fun formatDateTime(instant: Instant): String {
+    val zone = ZoneId.systemDefault()
+    val date = instant.atZone(zone).toLocalDate()
+    val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
+        .withLocale(Locale.getDefault())
+    return "${date.format(formatter)} ${formatClock(instant)}"
+}

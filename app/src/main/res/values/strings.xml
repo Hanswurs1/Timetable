@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Расписание</string>
+
+    <!-- Нижняя навигация и общие действия -->
+    <string name="nav_schedule">Расписание</string>
+    <string name="nav_editor">Редактор</string>
+    <string name="nav_settings">Настройки</string>
+    <string name="action_back">Назад</string>
+    <string name="action_save">Сохранить</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_edit">Изменить</string>
+    <string name="action_copy">Копировать</string>
+    <string name="action_done">Готово</string>
+    <string name="action_refresh">Обновить</string>
+    <string name="time_picker_title">Выберите время</string>
+
+    <string-array name="weekdays_short">
+        <item>Пн</item>
+        <item>Вт</item>
+        <item>Ср</item>
+        <item>Чт</item>
+        <item>Пт</item>
+        <item>Сб</item>
+        <item>Вс</item>
+    </string-array>
+    <string-array name="weekdays_full">
+        <item>Понедельник</item>
+        <item>Вторник</item>
+        <item>Среда</item>
+        <item>Четверг</item>
+        <item>Пятница</item>
+        <item>Суббота</item>
+        <item>Воскресенье</item>
+    </string-array>
+
+    <!-- Онбординг -->
+    <string name="onboarding_title">Расписание всегда на экране блокировки</string>
+    <string name="onboarding_subtitle">Живой обратный отсчёт до звонка, полностью офлайн и без расхода батареи на ежесекундное обновление.</string>
+    <string name="onboarding_how_title">Как это работает</string>
+    <string name="onboarding_point_1">Системный Chronometer считает время самостоятельно — приложение не просыпается каждую секунду.</string>
+    <string name="onboarding_point_2">Точные будильники ставятся только на границы уроков и включённые звуковые предупреждения.</string>
+    <string name="onboarding_point_3">Ночью и на выходных foreground-сервис не работает: уведомления не висят сутками.</string>
+    <string name="onboarding_setup_title">Базовое расписание</string>
+    <string name="onboarding_first_lesson">Первый урок</string>
+    <string name="onboarding_lesson_duration">Длительность урока</string>
+    <string name="onboarding_break_duration">Перемена</string>
+    <string name="onboarding_minutes">%1$d мин</string>
+    <string name="onboarding_setup_hint">Мы создадим по 7 уроков с понедельника по пятницу. Каждый день можно изменить отдельно.</string>
+    <string name="onboarding_permissions_title">Разрешения</string>
+    <string name="onboarding_permissions_hint">Без уведомлений приложение продолжит работать, но отсчёт не появится на локскрине. Точные будильники нужны для своевременных звонков; на части прошивок они уже выданы автоматически.</string>
+    <string name="onboarding_start">Сохранить и начать</string>
+    <string name="onboarding_offline_note">Полностью офлайн. Без аккаунтов, аналитики и передачи данных.</string>
+
+    <!-- Разрешения -->
+    <string name="permission_notifications_title">Уведомления</string>
+    <string name="permission_notifications_text">Без разрешения на уведомления обратный отсчёт не будет виден на экране блокировки.</string>
+    <string name="permission_notifications_home">Разрешите уведомления, чтобы видеть обратный отсчёт на экране блокировки.</string>
+    <string name="permission_notifications_action">Разрешить</string>
+    <string name="permission_notifications_settings">Настройки уведомлений</string>
+    <string name="permission_exact_title">Точные будильники</string>
+    <string name="permission_exact_text">Нужны, чтобы звонок сработал в точную минуту, даже если телефон спит.</string>
+    <string name="permission_exact_home">Без точных будильников границы урока могут срабатывать с задержкой.</string>
+    <string name="permission_exact_action">Открыть настройки</string>
+    <string name="battery_title">Оптимизация батареи</string>
+    <string name="battery_text">Некоторые прошивки могут задерживать будильники. Разрешите работу без оптимизации.</string>
+    <string name="battery_granted">Приложение исключено из оптимизации батареи.</string>
+    <string name="battery_action">Исключить из оптимизации</string>
+
+    <!-- Главный экран -->
+    <string name="home_permissions_title">Требуют внимания</string>
+    <string name="home_edit_schedule">Изменить расписание</string>
+    <string name="home_settings">Настройки</string>
+    <string name="home_today_title">Сегодня</string>
+    <string name="home_reason_weekend">Сегодня выходной — занятий нет.</string>
+    <string name="home_reason_holiday">Каникулы — занятий нет.</string>
+    <string name="home_reason_exception">На этот день отмечено исключение.</string>
+    <string name="home_reason_empty">На этот день уроки не заданы.</string>
+    <string name="home_day_summary">%1$s · уроков: %2$d</string>
+    <string name="home_no_countdown">Занятий сегодня нет</string>
+    <string name="home_next_lesson">Следующий урок: %1$d-й, %2$s</string>
+    <string name="home_first_lesson">Первый урок: %1$s</string>
+    <string name="home_next_school_title">Следующий учебный день</string>
+    <string name="home_next_school_date">%1$s, %2$s, начало в %3$s</string>
+    <string name="home_next_school_lesson_plain">Первый урок: %1$d-й</string>
+    <string name="home_next_school_lesson">Первый урок: %1$d-й · %2$s</string>
+    <string name="home_minute_fallback_warning">Включено минутное обновление: это увеличивает число пробуждений и расход батареи. Основной режим — системный Chronometer.</string>
+
+    <!-- Фазы и отсчёт -->
+    <string name="phase_before_school">Скоро начало</string>
+    <string name="phase_lesson_number">Идёт урок %1$d</string>
+    <string name="phase_lesson_named">Идёт урок %1$d · %2$s</string>
+    <string name="phase_break">Перемена · %1$d мин</string>
+    <string name="phase_after_school">Уроки закончились</string>
+    <string name="phase_weekend">Выходной</string>
+    <string name="phase_exception">Исключение на дату</string>
+    <string name="phase_holiday">Каникулы</string>
+    <string name="phase_holiday_named">Каникулы · %1$s</string>
+    <string name="phase_no_lessons">Занятий нет</string>
+    <string name="countdown_before_school">До первого звонка</string>
+    <string name="countdown_lesson">До конца урока</string>
+    <string name="countdown_break">До конца перемены</string>
+    <string name="countdown_next_school">До следующего учебного дня</string>
+
+    <string name="lesson_plain">Урок %1$d</string>
+    <string name="lesson_named">Урок %1$d · %2$s</string>
+
+    <!-- Редактор -->
+    <string name="editor_day_off">Выходной день</string>
+    <string name="editor_day_off_hint">Уроки сохранятся, но в этот день занятий не будет.</string>
+    <string name="editor_day_off_warning">День отмечен выходным: расписание не используется до снятия отметки.</string>
+    <string name="editor_lessons_title">Уроки · %1$d</string>
+    <string name="editor_no_lessons">Пока нет уроков. Добавьте первый.</string>
+    <string name="editor_add_lesson">Добавить урок</string>
+    <string name="editor_copy_day">Скопировать день</string>
+    <string name="editor_bells_title">Звонки</string>
+    <string name="editor_bells_hint">Время уроков задаётся звонками. Изменение звонка применяется ко всем дням этой смены.</string>
+    <string name="editor_bells_empty">Звонков пока нет. Добавьте первый.</string>
+    <string name="editor_bell_row">Урок %1$d</string>
+    <string name="editor_bell_add">Добавить звонок</string>
+    <string name="editor_bell_edit_title">Изменить звонок</string>
+    <string name="editor_bell_new_title">Новый звонок</string>
+    <string name="editor_bell_number">Номер урока</string>
+    <string name="editor_bell_time">По звонку: %1$s–%2$s</string>
+    <string name="editor_bell_auto">Звонок для этого номера будет создан автоматически.</string>
+    <string name="editor_bell_duplicate">Звонок с таким номером уже есть.</string>
+    <string name="editor_duplicate_number">Урок с таким номером уже есть в этот день.</string>
+    <string name="editor_templates">Шаблоны</string>
+    <string name="editor_templates_empty">Шаблонов пока нет.</string>
+    <string name="editor_template_lessons">Уроков: %1$d</string>
+    <string name="editor_template_apply">Применить</string>
+    <string name="editor_save_template">Сохранить как шаблон</string>
+    <string name="editor_summary">Всего %1$d мин · уроков: %2$d</string>
+    <string name="editor_delete_title">Удалить урок?</string>
+    <string name="editor_delete_text">Урок %1$d «%2$s» будет удалён из этого дня.</string>
+    <string name="editor_lesson_dialog_title">Урок</string>
+    <string name="editor_lesson_number">№</string>
+    <string name="editor_start">Начало</string>
+    <string name="editor_end">Конец</string>
+    <string name="editor_title_field">Название</string>
+    <string name="editor_room">Кабинет</string>
+    <string name="editor_room_short">каб. %1$s</string>
+    <string name="editor_week_parity">Неделя</string>
+    <string name="editor_invalid_time">Конец должен быть позже начала.</string>
+    <string name="editor_copy_title">Копировать день</string>
+    <string name="editor_copy_hint">Выберите дни, куда скопировать расписание из «%1$s». Старые уроки этих дней будут заменены.</string>
+    <string name="editor_template_name">Название шаблона</string>
+    <string name="parity_every">Каждую</string>
+    <string name="parity_a">A</string>
+    <string name="parity_b">B</string>
+
+    <!-- Исключения -->
+    <string name="exceptions_title">Исключения</string>
+    <string name="exceptions_one_off_title">Расписание на 1 раз</string>
+    <string name="exceptions_one_off_hint">Особая дата не меняет обычную неделю: уроки действуют только в выбранный день.</string>
+    <string name="exceptions_add_one_off">Добавить расписание на дату</string>
+    <string name="exceptions_edit_one_off">Расписание на дату</string>
+    <string name="exceptions_custom_lessons">Уроков: %1$d</string>
+    <string name="exceptions_copy_base">Взять обычный день</string>
+    <string name="exceptions_custom_empty">Добавьте хотя бы один урок или возьмите обычный день.</string>
+    <string name="exceptions_add_lesson">Добавить урок</string>
+    <string name="exceptions_days_off">Отдельные выходные</string>
+    <string name="exceptions_days_off_hint">Отметьте конкретную дату выходным: уроки этого дня будут отменены.</string>
+    <string name="exceptions_empty">Пока ничего не добавлено.</string>
+    <string name="exceptions_kind_day_off">Выходной</string>
+    <string name="exceptions_kind_canceled">Отменённые уроки</string>
+    <string name="exceptions_kind_custom">Особое расписание</string>
+    <string name="exceptions_add_day_off">Добавить выходной</string>
+    <string name="exceptions_holidays">Каникулы</string>
+    <string name="exceptions_add_holiday">Добавить каникулы</string>
+    <string name="exceptions_range">%1$s — %2$s</string>
+    <string name="exceptions_date">Дата</string>
+    <string name="exceptions_note_field">Заметка</string>
+    <string name="exceptions_note">Исключения имеют приоритет над обычным расписанием и каникулами. Ночные будильники на эти даты не создаются.</string>
+    <string name="exceptions_title_field">Название</string>
+    <string name="exceptions_start">Начало</string>
+    <string name="exceptions_end">Конец</string>
+
+    <!-- Настройки -->
+    <string name="settings_appearance">Внешний вид</string>
+    <string name="settings_theme">Тема</string>
+    <string name="theme_system">Системная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="settings_amoled">Чёрный фон AMOLED</string>
+    <string name="settings_amoled_desc">Экономит пиксели на OLED-экранах в тёмной теме.</string>
+    <string name="settings_accent">Акцентный цвет</string>
+    <string name="accent_blue">Синий</string>
+    <string name="accent_teal">Бирюзовый</string>
+    <string name="accent_purple">Фиолетовый</string>
+    <string name="accent_orange">Оранжевый</string>
+    <string name="accent_rose">Розовый</string>
+    <string name="settings_schedule">Расписание</string>
+    <string name="settings_minute_step">Шаг времени 5 минут</string>
+    <string name="settings_minute_step_desc">В выборе времени показывать только 00, 05, 10…</string>
+    <string name="settings_minute_fallback">Минутное обновление</string>
+    <string name="settings_minute_fallback_desc">Резервный режим для прошивок, задерживающих точные будильники. Увеличивает расход батареи; по умолчанию выключен.</string>
+    <string name="settings_shift">Активная смена</string>
+    <string name="shift_first">Первая</string>
+    <string name="shift_second">Вторая</string>
+    <string name="settings_alternating_weeks">Чередование недель A/B</string>
+    <string name="settings_alternating_weeks_desc">Уроки с меткой A или B будут показываться только в соответствующую неделю.</string>
+    <string name="settings_window_padding">Окно включения: %1$d мин · с запасом %2$d мин</string>
+    <string name="settings_window_padding_desc">Сервис включается заранее, чтобы звонок-предупреждение успел сработать. Итоговый запас учитывает максимальный оффсет сигнала.</string>
+    <string name="settings_signals">Звуковые предупреждения</string>
+    <string name="settings_signal_mode">Режим</string>
+    <string name="signal_mode_full">Звук и вибрация</string>
+    <string name="signal_mode_vibration">Только вибрация</string>
+    <string name="signal_mode_silent">Без звука</string>
+    <string name="settings_ringtone">Сигнал</string>
+    <string name="settings_ringtone_default">Системный будильник</string>
+    <string name="settings_ringtone_selected">Выбранный сигнал</string>
+    <string name="settings_ringtone_pick">Выбрать</string>
+    <string name="settings_vibration">Вибрация</string>
+    <string name="settings_ramp">Плавное нарастание</string>
+    <string name="settings_ramp_desc">Громкость увеличивается за первые 2 секунды.</string>
+    <string name="settings_duration">Длительность сигнала: %1$d с</string>
+    <string name="settings_ignore_dnd">Обходить режим «Не беспокоить»</string>
+    <string name="settings_ignore_dnd_desc">Только если приложению выдан доступ к политике уведомлений.</string>
+    <string name="settings_ignore_dnd_no_access">Сначала выдайте доступ к политике уведомлений.</string>
+    <string name="settings_dnd_access">Доступ к «Не беспокоить»</string>
+    <string name="settings_offsets_title">Когда предупреждать</string>
+    <string name="settings_offsets_desc">За сколько минут до события играть сигнал. Каждый включённый вариант — отдельный точный будильник. Не более 16 правил.</string>
+    <string name="settings_lesson_end_offsets">Конец урока</string>
+    <string name="settings_lesson_start_offsets">Начало урока</string>
+    <string name="settings_break_start_offsets">Начало перемены</string>
+    <string name="settings_break_end_offsets">Конец перемены</string>
+    <string name="settings_offsets_count">Правил: %1$d. В учебный день — до %2$d срабатываний.</string>
+    <string name="settings_more">Ещё</string>
+    <string name="settings_exceptions">Исключения и каникулы</string>
+    <string name="settings_diagnostics">Диагностика</string>
+    <string name="settings_about">О приложении</string>
+    <string name="settings_about_text">«Расписание» работает полностью офлайн. Все данные хранятся на устройстве, разрешение INTERNET не запрашивается.</string>
+    <string name="settings_version">Версия %1$s</string>
+    <string name="settings_wakeup_note">Энергосбережение: звуковые будильники ставятся только на выбранные правила, ночью и на выходных сервис не работает.</string>
+
+    <!-- Диагностика -->
+    <string name="diagnostics_title">Диагностика</string>
+    <string name="diagnostics_permissions">Разрешения</string>
+    <string name="diagnostics_notifications">Уведомления</string>
+    <string name="diagnostics_exact">Точные будильники</string>
+    <string name="diagnostics_battery">Оптимизация батареи</string>
+    <string name="diagnostics_granted">Разрешено</string>
+    <string name="diagnostics_denied">Запрещено</string>
+    <string name="diagnostics_exact_yes">Разрешены</string>
+    <string name="diagnostics_exact_no">Не разрешены — точность не гарантируется</string>
+    <string name="diagnostics_battery_ok">Исключено из оптимизации</string>
+    <string name="diagnostics_battery_no">Может задерживать будильники</string>
+    <string name="diagnostics_alarms">План будильников</string>
+    <string name="diagnostics_loading">Загрузка плана…</string>
+    <string name="diagnostics_load_failed">Не удалось построить план. Проверьте расписание.</string>
+    <string name="diagnostics_next_boundary">Ближайшая граница</string>
+    <string name="diagnostics_window">Активное окно</string>
+    <string name="diagnostics_none">Нет</string>
+    <string name="diagnostics_signal_count">Сигналов в ближайшем плане</string>
+    <string name="diagnostics_wakeups">Оценка пробуждений в день</string>
+    <string name="diagnostics_wakeups_value">%1$d из 40 (уроков: %2$d)</string>
+    <string name="diagnostics_wakeups_excess">Оценка превышает 40 пробуждений. Уменьшите число правил предупреждений.</string>
+    <string name="diagnostics_signals_title">Ближайшие сигналы</string>
+    <string name="diagnostics_energy">Энергия и сервис</string>
+    <string name="diagnostics_energy_note">Обратный отсчёт в уведомлении считает системный Chronometer. Приложение не просыпается ради обновления секунд.</string>
+    <string name="diagnostics_fgs_note">Foreground-сервис существует только внутри активного окна учебного дня. Ночью, на выходных и в каникулы он не запускается.</string>
+    <string name="diagnostics_test_signal">Проверить сигнал</string>
+    <string name="diagnostics_testing">Сигнал играет…</string>
+    <string name="diagnostics_backup">Резервная копия</string>
+    <string name="diagnostics_backup_note">JSON-файл содержит расписание, каникулы, исключения и шаблоны. Настройки не экспортируются.</string>
+    <string name="diagnostics_export">Экспорт</string>
+    <string name="diagnostics_import">Импорт</string>
+    <string name="diagnostics_import_warning">Импорт полностью заменяет текущее расписание. Перед импортом сделайте экспорт.</string>
+    <string name="signal_lesson_end">Конец урока</string>
+    <string name="signal_lesson_start">Начало урока</string>
+    <string name="signal_break_start">Начало перемены</string>
+    <string name="signal_break_end">Конец перемены</string>
+
+    <!-- Уведомление -->
+    <string name="channel_live_name">Живое расписание</string>
+    <string name="channel_live_description">Обратный отсчёт до конца урока или перемены на экране блокировки. Канал без звука: звонки воспроизводятся отдельно.</string>
+    <string name="notification_loading">Обновление расписания…</string>
+    <string name="notification_action_day_off">Сегодня выходной</string>
+    <string name="notification_action_cancel_lesson">Отменить урок</string>
+    <string name="notification_action_open">Открыть</string>
+    <string name="notif_title_lesson">Урок</string>
+    <string name="notif_title_lesson_plain">Урок %1$d</string>
+    <string name="notif_title_lesson_named">Урок %1$d · %2$s</string>
+    <string name="notif_title_soon_plain">Скоро %1$d-й урок</string>
+    <string name="notif_title_soon">Скоро %1$d-й урок · %2$s</string>
+    <string name="notif_title_school">Школа</string>
+    <string name="notif_title_break">Перемена · %1$d мин</string>
+    <string name="notif_title_after_school">Уроки закончились</string>
+    <string name="notif_title_day_off">Сегодня занятий нет</string>
+    <string name="notif_title_holiday">Каникулы · %1$s</string>
+    <string name="notif_text_lesson_to_break">До %1$s · перемена %2$d мин</string>
+    <string name="notif_text_lesson_next">До %1$s · дальше урок %2$d</string>
+    <string name="notif_text_lesson_next_named">До %1$s · дальше %2$d-й: %3$s</string>
+    <string name="notif_text_last_lesson">До %1$s · это последний урок</string>
+    <string name="notif_text_before_plain">Начало в %1$s</string>
+    <string name="notif_text_before_named">Начало в %1$s · %2$s</string>
+    <string name="notif_text_break_end">Перемена до %1$s</string>
+    <string name="notif_text_break_next">До %1$s · урок %2$d</string>
+    <string name="notif_text_break_next_named">До %1$s · %2$d-й: %3$s</string>
+    <string name="notif_text_no_next_school">Следующих занятий нет</string>
+    <string name="notif_text_next_day">Следующий учебный день: %1$s, %2$s</string>
+    <string name="notif_text_next_day_named">Следующий учебный день: %1$s, %2$s · %3$s</string>
+    <string name="notif_subtext_position">%1$d из %2$d уроков · %3$s</string>
+    <string name="notif_subtext_after_lesson">После %1$d из %2$d · %3$s</string>
+    <string name="notif_subtext_day">%1$s</string>
+    <string name="notif_subtext_day_off">%1$s · выходной</string>
+    <string name="notif_subtext_holiday">%1$s · каникулы</string>
+    <string name="notif_fallback_less_than_minute"> · менее минуты</string>
+    <string name="notif_fallback_minutes"> · около %1$d мин</string>
+
+    <!-- Сообщения -->
+    <string name="message_lesson_saved">Урок сохранён</string>
+    <string name="message_lesson_deleted">Урок удалён</string>
+    <string name="message_copied">Расписание скопировано</string>
+    <string name="message_copy_failed">Не удалось скопировать</string>
+    <string name="message_bell_saved">Звонок сохранён</string>
+    <string name="message_custom_day_saved">Расписание на дату сохранено</string>
+    <string name="message_template_saved">Шаблон сохранён</string>
+    <string name="message_template_applied">Шаблон применён</string>
+    <string name="message_template_deleted">Шаблон удалён</string>
+    <string name="message_day_off_added">Выходной добавлен</string>
+    <string name="message_holiday_added">Каникулы добавлены</string>
+    <string name="message_deleted">Удалено</string>
+    <string name="message_invalid_range">Дата окончания раньше даты начала</string>
+    <string name="message_test_signal_played">Тестовый сигнал воспроизведён</string>
+    <string name="message_test_signal_skipped">Сигнал отключён в настройках или заблокирован режимом «Не беспокоить»</string>
+    <string name="message_exported">Резервная копия сохранена</string>
+    <string name="message_export_failed">Не удалось сохранить файл</string>
+    <string name="message_imported">Расписание импортировано</string>
+    <string name="message_import_failed">Не удалось прочитать резервную копию</string>
+</resources>

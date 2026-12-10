@@ -1,0 +1,488 @@
+package ru.school.timetable.ui.screens
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ru.school.timetable.R
+import ru.school.timetable.domain.ScheduleEngine
+import ru.school.timetable.domain.model.DayKind
+import ru.school.timetable.domain.model.DayState
+import ru.school.timetable.domain.model.Lesson
+import ru.school.timetable.domain.model.OffReason
+import ru.school.timetable.domain.model.Phase
+import ru.school.timetable.ui.MainViewModel
+import ru.school.timetable.ui.components.PermissionCard
+import ru.school.timetable.ui.components.SectionCard
+import ru.school.timetable.ui.components.countdownText
+import ru.school.timetable.ui.components.exactAlarmSettingsIntent
+import ru.school.timetable.ui.components.exactAlarmsGranted
+import ru.school.timetable.ui.components.formatClock
+import ru.school.timetable.ui.components.formatMinuteOfDay
+import ru.school.timetable.ui.components.notificationSettingsIntent
+import ru.school.timetable.ui.components.notificationsGranted
+import ru.school.timetable.ui.components.rememberNow
+import ru.school.timetable.ui.components.rememberSystemState
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+
+@Composable
+fun HomeScreen(
+    viewModel: MainViewModel,
+    onOpenEditor: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val timetable by viewModel.timetable.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val now by rememberNow()
+    val context = LocalContext.current
+    val zone = remember { ZoneId.systemDefault() }
+    val engine = remember(timetable) { timetable?.let(::ScheduleEngine) }
+    val state = remember(engine, now) {
+        engine?.stateAt(now, zone)
+    } ?: return
+
+    val notificationGranted = rememberSystemState { notificationsGranted(context) }
+    val exactGranted = rememberSystemState { exactAlarmsGranted(context) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
+    val weekdays = stringArrayResource(R.array.weekdays_short)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            text = state.date.format(
+                DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault()),
+            ),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        HeroCard(state = state, now = now)
+
+        if (!notificationGranted || !exactGranted) {
+            Text(
+                text = stringResource(R.string.home_permissions_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        if (!notificationGranted) {
+            PermissionCard(
+                title = stringResource(R.string.permission_notifications_title),
+                description = stringResource(R.string.permission_notifications_home),
+                granted = false,
+                actionLabel = stringResource(R.string.permission_notifications_action),
+                onAction = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        runCatching { context.startActivity(notificationSettingsIntent(context)) }
+                    }
+                },
+            )
+            TextButton(
+                onClick = {
+                    runCatching { context.startActivity(notificationSettingsIntent(context)) }
+                },
+                modifier = Modifier.align(Alignment.End),
+            ) {
+                Text(stringResource(R.string.permission_notifications_settings))
+            }
+        }
+        if (!exactGranted) {
+            PermissionCard(
+                title = stringResource(R.string.permission_exact_title),
+                description = stringResource(R.string.permission_exact_home),
+                granted = false,
+                actionLabel = stringResource(R.string.permission_exact_action),
+                onAction = {
+                    exactAlarmSettingsIntent(context)?.let {
+                        runCatching { context.startActivity(it) }
+                    }
+                },
+            )
+        }
+
+        TodayScheduleCard(state = state, weekdays = weekdays)
+
+        if (state.kind != DayKind.SCHOOL_DAY || state.phase == Phase.AFTER_SCHOOL) {
+            NextSchoolCard(state = state, weekdays = weekdays)
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlinedButton(onClick = onOpenEditor, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.home_edit_schedule))
+            }
+            OutlinedButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.home_settings))
+            }
+        }
+
+        if (settings.useMinuteFallback) {
+            Text(
+                text = stringResource(R.string.home_minute_fallback_warning),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun HeroCard(state: DayState, now: Instant) {
+    val accentColor = when (state.phase) {
+        Phase.LESSON -> MaterialTheme.colorScheme.primaryContainer
+        Phase.BREAK -> MaterialTheme.colorScheme.secondaryContainer
+        Phase.BEFORE_SCHOOL -> MaterialTheme.colorScheme.tertiaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = accentColor),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .background(MaterialTheme.colorScheme.primary, CircleShape),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = phaseLabel(state),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+
+            val hasCountdown = state.segmentEnd.isAfter(now) && when (state.phase) {
+                Phase.BEFORE_SCHOOL,
+                Phase.LESSON,
+                Phase.BREAK,
+                Phase.AFTER_SCHOOL -> true
+
+                Phase.DAY_OFF, Phase.HOLIDAY -> state.nextSchoolStart != null
+            }
+
+            if (hasCountdown) {
+                Text(
+                    text = countdownText(now, state.segmentEnd),
+                    style = MaterialTheme.typography.displayMedium.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                )
+                Text(
+                    text = countdownLabel(state),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.home_no_countdown),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+
+            if (state.phase == Phase.LESSON) {
+                val lesson = state.lesson
+                if (lesson != null) {
+                    LessonPrimaryText(lesson = lesson)
+                    LinearProgressIndicator(
+                        progress = {
+                            val total = (state.segmentEnd.toEpochMilli() - state.segmentStart.toEpochMilli())
+                                .coerceAtLeast(1L)
+                            val elapsed = (now.toEpochMilli() - state.segmentStart.toEpochMilli())
+                                .coerceIn(0L, total)
+                            elapsed.toFloat() / total.toFloat()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            } else if (state.phase == Phase.BREAK) {
+                val next = state.nextLesson
+                if (next != null) {
+                    Text(
+                        text = stringResource(R.string.home_next_lesson, next.number, timeRange(next)),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            } else if (state.phase == Phase.BEFORE_SCHOOL) {
+                val next = state.nextLesson
+                if (next != null) {
+                    Text(
+                        text = stringResource(R.string.home_first_lesson, timeRange(next)),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            }
+
+            val segmentTime = when (state.phase) {
+                Phase.LESSON, Phase.BREAK, Phase.BEFORE_SCHOOL ->
+                    String.format(
+                        Locale.getDefault(),
+                        "%s – %s",
+                        formatClock(state.segmentStart),
+                        formatClock(state.segmentEnd),
+                    )
+
+                else -> null
+            }
+            if (segmentTime != null && state.phase != Phase.LESSON) {
+                Text(
+                    text = segmentTime,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun phaseLabel(state: DayState): String = when (state.phase) {
+    Phase.BEFORE_SCHOOL -> stringResource(R.string.phase_before_school)
+    Phase.LESSON -> {
+        val lesson = state.lesson
+        if (lesson?.title.isNullOrBlank()) {
+            stringResource(R.string.phase_lesson_number, lesson?.number ?: 0)
+        } else {
+            stringResource(R.string.phase_lesson_named, lesson?.number ?: 0, lesson?.title.orEmpty())
+        }
+    }
+
+    Phase.BREAK -> {
+        val minutes = ((state.segmentEnd.toEpochMilli() - state.segmentStart.toEpochMilli()) / 60_000L)
+            .toInt()
+            .coerceAtLeast(1)
+        stringResource(R.string.phase_break, minutes)
+    }
+
+    Phase.AFTER_SCHOOL -> stringResource(R.string.phase_after_school)
+    Phase.DAY_OFF -> when (state.offReason) {
+        OffReason.HOLIDAY -> state.holidayTitle?.let {
+            stringResource(R.string.phase_holiday_named, it)
+        } ?: stringResource(R.string.phase_holiday)
+
+        OffReason.WEEKEND -> stringResource(R.string.phase_weekend)
+        OffReason.DATE_EXCEPTION -> stringResource(R.string.phase_exception)
+        OffReason.EMPTY_SCHEDULE, null -> stringResource(R.string.phase_no_lessons)
+    }
+
+    Phase.HOLIDAY -> state.holidayTitle?.let {
+        stringResource(R.string.phase_holiday_named, it)
+    } ?: stringResource(R.string.phase_holiday)
+}
+
+@Composable
+private fun countdownLabel(state: DayState): String = when (state.phase) {
+    Phase.BEFORE_SCHOOL -> stringResource(R.string.countdown_before_school)
+    Phase.LESSON -> stringResource(R.string.countdown_lesson)
+    Phase.BREAK -> stringResource(R.string.countdown_break)
+    Phase.AFTER_SCHOOL -> stringResource(R.string.countdown_next_school)
+    Phase.DAY_OFF, Phase.HOLIDAY -> stringResource(R.string.countdown_next_school)
+}
+
+@Composable
+private fun LessonPrimaryText(lesson: Lesson) {
+    Text(
+        text = if (lesson.title.isBlank()) {
+            stringResource(R.string.lesson_plain, lesson.number)
+        } else {
+            stringResource(R.string.lesson_named, lesson.number, lesson.title)
+        },
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.SemiBold,
+    )
+    val roomSuffix = if (lesson.room.isNotBlank()) {
+        " · " + stringResource(R.string.editor_room_short, lesson.room)
+    } else {
+        ""
+    }
+    Text(
+        text = timeRange(lesson) + roomSuffix,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun TodayScheduleCard(state: DayState, weekdays: Array<String>) {
+    SectionCard(title = stringResource(R.string.home_today_title)) {
+        if (state.lessons.isEmpty()) {
+            Text(
+                text = when (state.offReason) {
+                    OffReason.WEEKEND -> stringResource(R.string.home_reason_weekend)
+                    OffReason.HOLIDAY -> stringResource(R.string.home_reason_holiday)
+                    OffReason.DATE_EXCEPTION -> stringResource(R.string.home_reason_exception)
+                    OffReason.EMPTY_SCHEDULE, null -> stringResource(R.string.home_reason_empty)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            state.lessons.forEachIndexed { index, lesson ->
+                val isCurrent = state.phase == Phase.LESSON && state.lessonIndex == index
+                LessonRow(
+                    lesson = lesson,
+                    isCurrent = isCurrent,
+                    isPast = state.phase == Phase.AFTER_SCHOOL || (state.lessonIndex ?: -1) > index,
+                )
+            }
+        }
+        Text(
+            text = stringResource(
+                R.string.home_day_summary,
+                weekdays.getOrElse(state.date.dayOfWeek.value - 1) { "" },
+                state.totalLessons,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun LessonRow(lesson: Lesson, isCurrent: Boolean, isPast: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                shape = MaterialTheme.shapes.medium,
+            )
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .background(
+                    color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    shape = CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = lesson.number.toString(),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (isCurrent) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            val title = if (lesson.title.isBlank()) {
+                stringResource(R.string.lesson_plain, lesson.number)
+            } else {
+                lesson.title
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            )
+            if (lesson.room.isNotBlank()) {
+                Text(
+                    text = stringResource(R.string.editor_room_short, lesson.room),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Text(
+            text = "${formatMinuteOfDay(lesson.startMinute)}\n${formatMinuteOfDay(lesson.endMinute)}",
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.End,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun NextSchoolCard(state: DayState, weekdays: Array<String>) {
+    val date = state.nextLessonDate ?: return
+    val start = state.nextSchoolStart ?: return
+    val lesson = state.nextLesson
+    SectionCard(title = stringResource(R.string.home_next_school_title)) {
+        Text(
+            text = stringResource(
+                R.string.home_next_school_date,
+                weekdays.getOrElse(date.dayOfWeek.value - 1) { "" },
+                date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())),
+                formatClock(start),
+            ),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        if (lesson != null) {
+            Text(
+                text = if (lesson.title.isBlank()) {
+                    stringResource(R.string.home_next_school_lesson_plain, lesson.number)
+                } else {
+                    stringResource(R.string.home_next_school_lesson, lesson.number, lesson.title)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private fun timeRange(lesson: Lesson): String =
+    "${formatMinuteOfDay(lesson.startMinute)}–${formatMinuteOfDay(lesson.endMinute)}"

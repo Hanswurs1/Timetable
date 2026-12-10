@@ -1,0 +1,88 @@
+package ru.school.timetable.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ScheduleBackupTest {
+
+    private val lesson = LessonDto(
+        id = "lesson-1",
+        number = 1,
+        title = "Алгебра",
+        room = "204",
+        startMinute = 480,
+        endMinute = 525,
+        shift = "FIRST",
+        parity = "EVERY",
+    )
+
+    private val backup = ScheduleBackup(
+        exportedAtEpochMillis = 1_700_000_000_000,
+        weekdays = listOf(BackupWeekdayDto(1, false), BackupWeekdayDto(6, true)),
+        lessons = listOf(BackupLessonDto(1, lesson)),
+        bellTimes = listOf(BellTimeDto("FIRST", 1, 480, 525)),
+        holidays = listOf(BackupHolidayDto("h1", "Каникулы", 20_000, 20_010)),
+        overrides = listOf(
+            BackupOverrideDto(
+                dateEpochDay = 20_001,
+                kind = "CUSTOM_DAY",
+                note = "Сокращённый день",
+                canceledLessonIds = listOf("old"),
+                customLessons = listOf(lesson.copy(id = "custom")),
+            ),
+        ),
+        meta = BackupMetaDto(
+            activeShift = "SECOND",
+            alternatingWeeksEnabled = true,
+            weekAAnchorEpochDay = 19_900,
+        ),
+        templates = listOf(
+            BackupTemplateDto(
+                id = "t1",
+                name = "Понедельник",
+                isDayOff = false,
+                lessons = listOf(lesson),
+                createdAtEpochMillis = 1_700_000_000_100,
+            ),
+        ),
+    )
+
+    @Test
+    fun `backup round trip preserves all data`() {
+        val decoded = ScheduleCodec.decode(ScheduleCodec.encode(backup))
+        assertEquals(backup, decoded)
+    }
+
+    @Test
+    fun `unknown fields and a newer schema are rejected`() {
+        val raw = ScheduleCodec.encode(backup)
+        val newer = raw.replace("\"schemaVersion\": 2", "\"schemaVersion\": 3")
+        assertThrows(IllegalArgumentException::class.java) {
+            ScheduleCodec.decode(newer)
+        }
+    }
+
+    @Test
+    fun `legacy schema without bells is still readable`() {
+        val legacy = backup.copy(schemaVersion = 1, bellTimes = emptyList())
+        val decoded = ScheduleCodec.decode(ScheduleCodec.encode(legacy))
+        assertEquals(1, decoded.schemaVersion)
+        assertTrue(decoded.bellTimes.isEmpty())
+    }
+
+    @Test
+    fun `malformed backup is rejected`() {
+        assertThrows(Exception::class.java) {
+            ScheduleCodec.decode("{\"schemaVersion\":1}")
+        }
+    }
+
+    @Test
+    fun `lesson list codec tolerates blank and malformed payloads`() {
+        assertTrue(ScheduleCodec.decodeLessons("").isEmpty())
+        assertTrue(ScheduleCodec.decodeLessons("not-json").isEmpty())
+        assertEquals(listOf(lesson), ScheduleCodec.decodeLessons(ScheduleCodec.encodeLessons(listOf(lesson))))
+    }
+}

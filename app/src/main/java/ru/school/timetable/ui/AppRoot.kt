@@ -1,0 +1,180 @@
+package ru.school.timetable.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import ru.school.timetable.R
+import ru.school.timetable.ui.screens.DiagnosticsScreen
+import ru.school.timetable.ui.screens.EditorScreen
+import ru.school.timetable.ui.screens.ExceptionsScreen
+import ru.school.timetable.ui.screens.HomeScreen
+import ru.school.timetable.ui.screens.OnboardingScreen
+import ru.school.timetable.ui.screens.SettingsScreen
+
+private enum class Destination {
+    HOME,
+    EDITOR,
+    SETTINGS,
+    EXCEPTIONS,
+    DIAGNOSTICS,
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppRoot(viewModel: MainViewModel) {
+    val timetable by viewModel.timetable.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+
+    LifecycleResumeEffect(Unit) {
+        viewModel.ensureLiveService()
+        onPauseOrDispose { }
+    }
+
+    if (timetable == null) {
+        LoadingScreen()
+        return
+    }
+
+    if (!settings.onboardingCompleted) {
+        OnboardingScreen(viewModel = viewModel)
+        return
+    }
+
+    var destinationName by rememberSaveable { mutableStateOf(Destination.HOME.name) }
+    val destination = runCatching { Destination.valueOf(destinationName) }
+        .getOrDefault(Destination.HOME)
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val showMessage: (String) -> Unit = { message ->
+        scope.launch { snackbarHostState.showSnackbar(message) }
+    }
+
+    val title = when (destination) {
+        Destination.HOME -> stringResource(R.string.nav_schedule)
+        Destination.EDITOR -> stringResource(R.string.nav_editor)
+        Destination.SETTINGS -> stringResource(R.string.nav_settings)
+        Destination.EXCEPTIONS -> stringResource(R.string.exceptions_title)
+        Destination.DIAGNOSTICS -> stringResource(R.string.diagnostics_title)
+    }
+    val isSecondary = destination == Destination.EXCEPTIONS ||
+        destination == Destination.DIAGNOSTICS
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title) },
+                navigationIcon = {
+                    if (isSecondary) {
+                        IconButton(onClick = { destinationName = Destination.SETTINGS.name }) {
+                            Icon(
+                                imageVector = Icons.Default.ArrowBack,
+                                contentDescription = stringResource(R.string.action_back),
+                            )
+                        }
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = destination == Destination.HOME,
+                    onClick = { destinationName = Destination.HOME.name },
+                    icon = { Icon(Icons.Default.Home, contentDescription = null) },
+                    label = { Text(stringResource(R.string.nav_schedule)) },
+                )
+                NavigationBarItem(
+                    selected = destination == Destination.EDITOR,
+                    onClick = { destinationName = Destination.EDITOR.name },
+                    icon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                    label = { Text(stringResource(R.string.nav_editor)) },
+                )
+                NavigationBarItem(
+                    selected = destination == Destination.SETTINGS ||
+                        destination == Destination.EXCEPTIONS ||
+                        destination == Destination.DIAGNOSTICS,
+                    onClick = { destinationName = Destination.SETTINGS.name },
+                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    label = { Text(stringResource(R.string.nav_settings)) },
+                )
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            when (destination) {
+                Destination.HOME -> HomeScreen(
+                    viewModel = viewModel,
+                    onOpenEditor = { destinationName = Destination.EDITOR.name },
+                    onOpenSettings = { destinationName = Destination.SETTINGS.name },
+                )
+
+                Destination.EDITOR -> EditorScreen(
+                    viewModel = viewModel,
+                    showMessage = showMessage,
+                )
+
+                Destination.SETTINGS -> SettingsScreen(
+                    viewModel = viewModel,
+                    onOpenExceptions = { destinationName = Destination.EXCEPTIONS.name },
+                    onOpenDiagnostics = { destinationName = Destination.DIAGNOSTICS.name },
+                )
+
+                Destination.EXCEPTIONS -> ExceptionsScreen(
+                    viewModel = viewModel,
+                    showMessage = showMessage,
+                )
+
+                Destination.DIAGNOSTICS -> DiagnosticsScreen(
+                    viewModel = viewModel,
+                    showMessage = showMessage,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoadingScreen() {
+    Surface(color = MaterialTheme.colorScheme.background) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+    }
+}

@@ -1,0 +1,322 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Timetable</string>
+
+    <string name="nav_schedule">Schedule</string>
+    <string name="nav_editor">Editor</string>
+    <string name="nav_settings">Settings</string>
+    <string name="action_back">Back</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_done">Done</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="time_picker_title">Choose a time</string>
+
+    <string-array name="weekdays_short">
+        <item>Mon</item>
+        <item>Tue</item>
+        <item>Wed</item>
+        <item>Thu</item>
+        <item>Fri</item>
+        <item>Sat</item>
+        <item>Sun</item>
+    </string-array>
+    <string-array name="weekdays_full">
+        <item>Monday</item>
+        <item>Tuesday</item>
+        <item>Wednesday</item>
+        <item>Thursday</item>
+        <item>Friday</item>
+        <item>Saturday</item>
+        <item>Sunday</item>
+    </string-array>
+
+    <string name="onboarding_title">Your timetable stays on the lock screen</string>
+    <string name="onboarding_subtitle">A live countdown to the bell, fully offline and without per-second battery drain.</string>
+    <string name="onboarding_how_title">How it works</string>
+    <string name="onboarding_point_1">The system Chronometer counts down by itself; the app does not wake up every second.</string>
+    <string name="onboarding_point_2">Exact alarms are scheduled only for lesson boundaries and enabled sound warnings.</string>
+    <string name="onboarding_point_3">No foreground service at night or on weekends, so nothing stays in the notification shade all day.</string>
+    <string name="onboarding_setup_title">Starter schedule</string>
+    <string name="onboarding_first_lesson">First lesson</string>
+    <string name="onboarding_lesson_duration">Lesson length</string>
+    <string name="onboarding_break_duration">Break</string>
+    <string name="onboarding_minutes">%1$d min</string>
+    <string name="onboarding_setup_hint">We will create seven lessons from Monday to Friday. Every day can be edited separately.</string>
+    <string name="onboarding_permissions_title">Permissions</string>
+    <string name="onboarding_permissions_hint">Without notifications the app keeps working, but no countdown is shown on the lock screen. Exact alarms make bells punctual; some devices grant them automatically.</string>
+    <string name="onboarding_start">Save and start</string>
+    <string name="onboarding_offline_note">Fully offline. No accounts, analytics, or data sharing.</string>
+
+    <string name="permission_notifications_title">Notifications</string>
+    <string name="permission_notifications_text">Without the notification permission the lock-screen countdown cannot be shown.</string>
+    <string name="permission_notifications_home">Allow notifications to see the lock-screen countdown.</string>
+    <string name="permission_notifications_action">Allow</string>
+    <string name="permission_notifications_settings">Notification settings</string>
+    <string name="permission_exact_title">Exact alarms</string>
+    <string name="permission_exact_text">Required so a bell rings at the exact minute even while the phone sleeps.</string>
+    <string name="permission_exact_home">Without exact alarms lesson boundaries may fire late.</string>
+    <string name="permission_exact_action">Open settings</string>
+    <string name="battery_title">Battery optimization</string>
+    <string name="battery_text">Some firmware delays alarms. Allow the app to run without battery optimization.</string>
+    <string name="battery_granted">The app is exempt from battery optimization.</string>
+    <string name="battery_action">Exempt from optimization</string>
+
+    <string name="home_permissions_title">Needs attention</string>
+    <string name="home_edit_schedule">Edit schedule</string>
+    <string name="home_settings">Settings</string>
+    <string name="home_today_title">Today</string>
+    <string name="home_reason_weekend">It is a day off today.</string>
+    <string name="home_reason_holiday">Holidays — no lessons.</string>
+    <string name="home_reason_exception">A date exception is set for today.</string>
+    <string name="home_reason_empty">No lessons are configured for this day.</string>
+    <string name="home_day_summary">%1$s · lessons: %2$d</string>
+    <string name="home_no_countdown">No lessons today</string>
+    <string name="home_next_lesson">Next lesson: %1$d, %2$s</string>
+    <string name="home_first_lesson">First lesson: %1$s</string>
+    <string name="home_next_school_title">Next school day</string>
+    <string name="home_next_school_date">%1$s, %2$s, starts at %3$s</string>
+    <string name="home_next_school_lesson_plain">First lesson: %1$d</string>
+    <string name="home_next_school_lesson">First lesson: %1$d · %2$s</string>
+    <string name="home_minute_fallback_warning">Minute refresh is enabled: this increases wakeups and battery use. The system Chronometer is the default mode.</string>
+
+    <string name="phase_before_school">Starting soon</string>
+    <string name="phase_lesson_number">Lesson %1$d in progress</string>
+    <string name="phase_lesson_named">Lesson %1$d · %2$s</string>
+    <string name="phase_break">Break · %1$d min</string>
+    <string name="phase_after_school">Lessons are over</string>
+    <string name="phase_weekend">Day off</string>
+    <string name="phase_exception">Date exception</string>
+    <string name="phase_holiday">Holidays</string>
+    <string name="phase_holiday_named">Holidays · %1$s</string>
+    <string name="phase_no_lessons">No lessons</string>
+    <string name="countdown_before_school">Until the first bell</string>
+    <string name="countdown_lesson">Until the lesson ends</string>
+    <string name="countdown_break">Until the break ends</string>
+    <string name="countdown_next_school">Until the next school day</string>
+
+    <string name="lesson_plain">Lesson %1$d</string>
+    <string name="lesson_named">Lesson %1$d · %2$s</string>
+
+    <string name="editor_day_off">Day off</string>
+    <string name="editor_day_off_hint">Lessons are kept, but none are active on this day.</string>
+    <string name="editor_day_off_warning">This day is marked as a day off; its lessons are ignored until the mark is removed.</string>
+    <string name="editor_lessons_title">Lessons · %1$d</string>
+    <string name="editor_no_lessons">No lessons yet. Add the first one.</string>
+    <string name="editor_add_lesson">Add lesson</string>
+    <string name="editor_copy_day">Copy day</string>
+    <string name="editor_bells_title">Bells</string>
+    <string name="editor_bells_hint">Lesson times come from bells. Editing a bell updates every day in this shift.</string>
+    <string name="editor_bells_empty">No bells yet. Add the first one.</string>
+    <string name="editor_bell_row">Lesson %1$d</string>
+    <string name="editor_bell_add">Add bell</string>
+    <string name="editor_bell_edit_title">Edit bell</string>
+    <string name="editor_bell_new_title">New bell</string>
+    <string name="editor_bell_number">Lesson number</string>
+    <string name="editor_bell_time">Bell time: %1$s–%2$s</string>
+    <string name="editor_bell_auto">A bell for this number will be created automatically.</string>
+    <string name="editor_bell_duplicate">A bell with this number already exists.</string>
+    <string name="editor_duplicate_number">A lesson with this number already exists on this day.</string>
+    <string name="editor_templates">Templates</string>
+    <string name="editor_templates_empty">No templates yet.</string>
+    <string name="editor_template_lessons">Lessons: %1$d</string>
+    <string name="editor_template_apply">Apply</string>
+    <string name="editor_save_template">Save as template</string>
+    <string name="editor_summary">%1$d min total · lessons: %2$d</string>
+    <string name="editor_delete_title">Delete lesson?</string>
+    <string name="editor_delete_text">Lesson %1$d “%2$s” will be removed from this day.</string>
+    <string name="editor_lesson_dialog_title">Lesson</string>
+    <string name="editor_lesson_number">No.</string>
+    <string name="editor_start">Start</string>
+    <string name="editor_end">End</string>
+    <string name="editor_title_field">Title</string>
+    <string name="editor_room">Room</string>
+    <string name="editor_room_short">room %1$s</string>
+    <string name="editor_week_parity">Week</string>
+    <string name="editor_invalid_time">The end must be later than the start.</string>
+    <string name="editor_copy_title">Copy day</string>
+    <string name="editor_copy_hint">Choose days to copy “%1$s” into. Existing lessons on those days will be replaced.</string>
+    <string name="editor_template_name">Template name</string>
+    <string name="parity_every">Every</string>
+    <string name="parity_a">A</string>
+    <string name="parity_b">B</string>
+
+    <string name="exceptions_title">Exceptions</string>
+    <string name="exceptions_one_off_title">One-off schedule</string>
+    <string name="exceptions_one_off_hint">A special date does not change the weekly schedule: its lessons apply only to that date.</string>
+    <string name="exceptions_add_one_off">Add schedule for a date</string>
+    <string name="exceptions_edit_one_off">Schedule for a date</string>
+    <string name="exceptions_custom_lessons">Lessons: %1$d</string>
+    <string name="exceptions_copy_base">Use the regular day</string>
+    <string name="exceptions_custom_empty">Add at least one lesson or use the regular day.</string>
+    <string name="exceptions_add_lesson">Add lesson</string>
+    <string name="exceptions_days_off">Single days off</string>
+    <string name="exceptions_days_off_hint">Mark a specific date as a day off: its lessons will be cancelled.</string>
+    <string name="exceptions_empty">Nothing added yet.</string>
+    <string name="exceptions_kind_day_off">Day off</string>
+    <string name="exceptions_kind_canceled">Cancelled lessons</string>
+    <string name="exceptions_kind_custom">Custom schedule</string>
+    <string name="exceptions_add_day_off">Add day off</string>
+    <string name="exceptions_holidays">Holidays</string>
+    <string name="exceptions_add_holiday">Add holidays</string>
+    <string name="exceptions_range">%1$s — %2$s</string>
+    <string name="exceptions_date">Date</string>
+    <string name="exceptions_note_field">Note</string>
+    <string name="exceptions_note">Exceptions override the weekly schedule and holidays. No nightly alarms are created for these dates.</string>
+    <string name="exceptions_title_field">Title</string>
+    <string name="exceptions_start">Start</string>
+    <string name="exceptions_end">End</string>
+
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_amoled">AMOLED black</string>
+    <string name="settings_amoled_desc">Saves OLED pixels in the dark theme.</string>
+    <string name="settings_accent">Accent color</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_purple">Purple</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_rose">Rose</string>
+    <string name="settings_schedule">Schedule</string>
+    <string name="settings_minute_step">Five-minute step</string>
+    <string name="settings_minute_step_desc">Offer only 00, 05, 10… in the time picker.</string>
+    <string name="settings_minute_fallback">Minute refresh</string>
+    <string name="settings_minute_fallback_desc">Fallback for firmware that delays exact alarms. Increases battery use; off by default.</string>
+    <string name="settings_shift">Active shift</string>
+    <string name="shift_first">First</string>
+    <string name="shift_second">Second</string>
+    <string name="settings_alternating_weeks">Alternating weeks A/B</string>
+    <string name="settings_alternating_weeks_desc">Lessons marked A or B are shown only during the matching week.</string>
+    <string name="settings_window_padding">Service window: %1$d min · margin %2$d min</string>
+    <string name="settings_window_padding_desc">The service starts early so warning sounds can fire. The final margin includes the largest signal offset.</string>
+    <string name="settings_signals">Sound warnings</string>
+    <string name="settings_signal_mode">Mode</string>
+    <string name="signal_mode_full">Sound and vibration</string>
+    <string name="signal_mode_vibration">Vibration only</string>
+    <string name="signal_mode_silent">Silent</string>
+    <string name="settings_ringtone">Ringtone</string>
+    <string name="settings_ringtone_default">System alarm</string>
+    <string name="settings_ringtone_selected">Selected sound</string>
+    <string name="settings_ringtone_pick">Choose</string>
+    <string name="settings_vibration">Vibration</string>
+    <string name="settings_ramp">Fade in</string>
+    <string name="settings_ramp_desc">Volume rises during the first two seconds.</string>
+    <string name="settings_duration">Signal length: %1$d s</string>
+    <string name="settings_ignore_dnd">Bypass Do Not Disturb</string>
+    <string name="settings_ignore_dnd_desc">Only when the app has notification policy access.</string>
+    <string name="settings_ignore_dnd_no_access">Grant notification policy access first.</string>
+    <string name="settings_dnd_access">Do Not Disturb access</string>
+    <string name="settings_offsets_title">When to warn</string>
+    <string name="settings_offsets_desc">How many minutes before an event to play a signal. Each selected value is a separate exact alarm. No more than 16 rules.</string>
+    <string name="settings_lesson_end_offsets">Lesson end</string>
+    <string name="settings_lesson_start_offsets">Lesson start</string>
+    <string name="settings_break_start_offsets">Break start</string>
+    <string name="settings_break_end_offsets">Break end</string>
+    <string name="settings_offsets_count">Rules: %1$d. Up to %2$d triggers per school day.</string>
+    <string name="settings_more">More</string>
+    <string name="settings_exceptions">Exceptions and holidays</string>
+    <string name="settings_diagnostics">Diagnostics</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_text">Timetable works fully offline. All data stays on the device; the INTERNET permission is not requested.</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_wakeup_note">Energy: sound alarms exist only for selected rules; no service runs at night or on weekends.</string>
+
+    <string name="diagnostics_title">Diagnostics</string>
+    <string name="diagnostics_permissions">Permissions</string>
+    <string name="diagnostics_notifications">Notifications</string>
+    <string name="diagnostics_exact">Exact alarms</string>
+    <string name="diagnostics_battery">Battery optimization</string>
+    <string name="diagnostics_granted">Granted</string>
+    <string name="diagnostics_denied">Denied</string>
+    <string name="diagnostics_exact_yes">Granted</string>
+    <string name="diagnostics_exact_no">Not granted — timing is not guaranteed</string>
+    <string name="diagnostics_battery_ok">Exempt from optimization</string>
+    <string name="diagnostics_battery_no">May delay alarms</string>
+    <string name="diagnostics_alarms">Alarm plan</string>
+    <string name="diagnostics_loading">Loading plan…</string>
+    <string name="diagnostics_load_failed">Could not build the plan. Check the schedule.</string>
+    <string name="diagnostics_next_boundary">Next boundary</string>
+    <string name="diagnostics_window">Active window</string>
+    <string name="diagnostics_none">None</string>
+    <string name="diagnostics_signal_count">Signals in the nearest plan</string>
+    <string name="diagnostics_wakeups">Estimated wakeups per day</string>
+    <string name="diagnostics_wakeups_value">%1$d of 40 (lessons: %2$d)</string>
+    <string name="diagnostics_wakeups_excess">The estimate exceeds 40 wakeups. Reduce the number of warning rules.</string>
+    <string name="diagnostics_signals_title">Upcoming signals</string>
+    <string name="diagnostics_energy">Energy and service</string>
+    <string name="diagnostics_energy_note">The notification countdown is rendered by the system Chronometer. The app does not wake up to update seconds.</string>
+    <string name="diagnostics_fgs_note">The foreground service exists only inside the school-day window. It never starts at night, on weekends, or during holidays.</string>
+    <string name="diagnostics_test_signal">Test signal</string>
+    <string name="diagnostics_testing">Playing…</string>
+    <string name="diagnostics_backup">Backup</string>
+    <string name="diagnostics_backup_note">The JSON file contains the schedule, holidays, exceptions, and templates. Settings are not exported.</string>
+    <string name="diagnostics_export">Export</string>
+    <string name="diagnostics_import">Import</string>
+    <string name="diagnostics_import_warning">Import fully replaces the current schedule. Export a backup first.</string>
+    <string name="signal_lesson_end">Lesson end</string>
+    <string name="signal_lesson_start">Lesson start</string>
+    <string name="signal_break_start">Break start</string>
+    <string name="signal_break_end">Break end</string>
+
+    <string name="channel_live_name">Live timetable</string>
+    <string name="channel_live_description">Lock-screen countdown to the end of a lesson or break. The channel is silent; bells are played separately.</string>
+    <string name="notification_loading">Updating schedule…</string>
+    <string name="notification_action_day_off">Day off today</string>
+    <string name="notification_action_cancel_lesson">Cancel lesson</string>
+    <string name="notification_action_open">Open</string>
+    <string name="notif_title_lesson">Lesson</string>
+    <string name="notif_title_lesson_plain">Lesson %1$d</string>
+    <string name="notif_title_lesson_named">Lesson %1$d · %2$s</string>
+    <string name="notif_title_soon_plain">Lesson %1$d soon</string>
+    <string name="notif_title_soon">Lesson %1$d soon · %2$s</string>
+    <string name="notif_title_school">School</string>
+    <string name="notif_title_break">Break · %1$d min</string>
+    <string name="notif_title_after_school">Lessons are over</string>
+    <string name="notif_title_day_off">No lessons today</string>
+    <string name="notif_title_holiday">Holidays · %1$s</string>
+    <string name="notif_text_lesson_to_break">Until %1$s · break %2$d min</string>
+    <string name="notif_text_lesson_next">Until %1$s · next lesson %2$d</string>
+    <string name="notif_text_lesson_next_named">Until %1$s · next %2$d: %3$s</string>
+    <string name="notif_text_last_lesson">Until %1$s · last lesson</string>
+    <string name="notif_text_before_plain">Starts at %1$s</string>
+    <string name="notif_text_before_named">Starts at %1$s · %2$s</string>
+    <string name="notif_text_break_end">Break until %1$s</string>
+    <string name="notif_text_break_next">Until %1$s · lesson %2$d</string>
+    <string name="notif_text_break_next_named">Until %1$s · %2$d: %3$s</string>
+    <string name="notif_text_no_next_school">No upcoming lessons</string>
+    <string name="notif_text_next_day">Next school day: %1$s, %2$s</string>
+    <string name="notif_text_next_day_named">Next school day: %1$s, %2$s · %3$s</string>
+    <string name="notif_subtext_position">%1$d of %2$d lessons · %3$s</string>
+    <string name="notif_subtext_after_lesson">After %1$d of %2$d · %3$s</string>
+    <string name="notif_subtext_day">%1$s</string>
+    <string name="notif_subtext_day_off">%1$s · day off</string>
+    <string name="notif_subtext_holiday">%1$s · holidays</string>
+    <string name="notif_fallback_less_than_minute"> · less than a minute</string>
+    <string name="notif_fallback_minutes"> · about %1$d min</string>
+
+    <string name="message_lesson_saved">Lesson saved</string>
+    <string name="message_lesson_deleted">Lesson deleted</string>
+    <string name="message_copied">Schedule copied</string>
+    <string name="message_copy_failed">Could not copy</string>
+    <string name="message_bell_saved">Bell saved</string>
+    <string name="message_custom_day_saved">Schedule for the date saved</string>
+    <string name="message_template_saved">Template saved</string>
+    <string name="message_template_applied">Template applied</string>
+    <string name="message_template_deleted">Template deleted</string>
+    <string name="message_day_off_added">Day off added</string>
+    <string name="message_holiday_added">Holidays added</string>
+    <string name="message_deleted">Deleted</string>
+    <string name="message_invalid_range">End date is before the start date</string>
+    <string name="message_test_signal_played">Test signal played</string>
+    <string name="message_test_signal_skipped">Signal is disabled in settings or blocked by Do Not Disturb</string>
+    <string name="message_exported">Backup saved</string>
+    <string name="message_export_failed">Could not write the file</string>
+    <string name="message_imported">Schedule imported</string>
+    <string name="message_import_failed">Could not read the backup</string>
+</resources>
