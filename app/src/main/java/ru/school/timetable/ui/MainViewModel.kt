@@ -17,6 +17,7 @@ import ru.school.timetable.TimetableApp
 import ru.school.timetable.alarm.AlarmPlan
 import ru.school.timetable.core.AppSnapshot
 import ru.school.timetable.data.DayTemplate
+import ru.school.timetable.data.ProfileTimetable
 import ru.school.timetable.data.prefs.AccentChoice
 import ru.school.timetable.data.prefs.AppSettings
 import ru.school.timetable.data.prefs.SignalMode
@@ -24,8 +25,12 @@ import ru.school.timetable.data.prefs.ThemeMode
 import ru.school.timetable.domain.model.BellTime
 import ru.school.timetable.domain.model.DateOverride
 import ru.school.timetable.domain.model.HolidayRange
+import ru.school.timetable.domain.model.Homework
 import ru.school.timetable.domain.model.Lesson
+import ru.school.timetable.domain.model.LessonNote
+import ru.school.timetable.domain.model.ScheduleProfile
 import ru.school.timetable.domain.model.Shift
+import ru.school.timetable.domain.model.Teacher
 import ru.school.timetable.domain.model.Timetable
 import ru.school.timetable.service.TimetableService
 import java.time.DayOfWeek
@@ -70,6 +75,36 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
         initialValue = emptyList(),
     )
 
+    val profiles: StateFlow<List<ScheduleProfile>> = timetableRepository.profiles.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = emptyList(),
+    )
+
+    val allTimetables: StateFlow<List<ProfileTimetable>> = timetableRepository.allTimetables.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = emptyList(),
+    )
+
+    val homework: StateFlow<List<Homework>> = timetableRepository.homework.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = emptyList(),
+    )
+
+    val notes: StateFlow<List<LessonNote>> = timetableRepository.notes.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = emptyList(),
+    )
+
+    val teachers: StateFlow<List<Teacher>> = timetableRepository.teachers.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = emptyList(),
+    )
+
     init {
         viewModelScope.launch {
             runCatching { timetableRepository.ensureInitialized() }
@@ -84,6 +119,7 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
             ) { _, _ -> Unit }.collect {
                 runCatching {
                     container.alarmScheduler.scheduleAll(immediateIfActive = false)
+                    container.homeworkReminderScheduler.schedule()
                     reconcileLiveService()
                 }
             }
@@ -152,6 +188,18 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
         runCatching { timetableRepository.deleteLesson(lessonId) }
     }
 
+    fun deleteLessons(lessonIds: Set<String>) = viewModelScope.launch {
+        runCatching { timetableRepository.deleteLessons(lessonIds) }
+    }
+
+    fun swapLessons(firstId: String, secondId: String) = viewModelScope.launch {
+        runCatching { timetableRepository.swapLessons(firstId, secondId) }
+    }
+
+    fun reorderLessons(dayOfWeek: DayOfWeek, orderedIds: List<String>) = viewModelScope.launch {
+        runCatching { timetableRepository.reorderLessons(dayOfWeek, orderedIds) }
+    }
+
     fun setDayOff(dayOfWeek: DayOfWeek, isDayOff: Boolean) = viewModelScope.launch {
         runCatching { timetableRepository.setDayOff(dayOfWeek, isDayOff) }
     }
@@ -178,6 +226,52 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
 
     fun deleteTemplate(templateId: String) = viewModelScope.launch {
         runCatching { timetableRepository.removeTemplate(templateId) }
+    }
+
+    fun setActiveProfile(profileId: String) = viewModelScope.launch {
+        runCatching { timetableRepository.setActiveProfile(profileId) }
+    }
+
+    fun createProfile(name: String, colorArgb: Int) = viewModelScope.launch {
+        runCatching { timetableRepository.createProfile(name, colorArgb) }
+    }
+
+    fun updateProfile(profile: ScheduleProfile) = viewModelScope.launch {
+        runCatching { timetableRepository.updateProfile(profile) }
+    }
+
+    fun deleteProfile(profileId: String, onResult: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            onResult(runCatching { timetableRepository.deleteProfile(profileId) }.getOrDefault(false))
+        }
+    }
+
+    fun saveHomework(item: Homework) = viewModelScope.launch {
+        runCatching { timetableRepository.saveHomework(item) }
+    }
+
+    fun setHomeworkDone(id: String, done: Boolean) = viewModelScope.launch {
+        runCatching { timetableRepository.setHomeworkDone(id, done) }
+    }
+
+    fun deleteHomework(id: String) = viewModelScope.launch {
+        runCatching { timetableRepository.deleteHomework(id) }
+    }
+
+    fun saveNote(note: LessonNote) = viewModelScope.launch {
+        runCatching { timetableRepository.saveNote(note) }
+    }
+
+    fun deleteNote(id: String) = viewModelScope.launch {
+        runCatching { timetableRepository.deleteNote(id) }
+    }
+
+    fun saveTeacher(teacher: Teacher) = viewModelScope.launch {
+        runCatching { timetableRepository.saveTeacher(teacher) }
+    }
+
+    fun deleteTeacher(subject: String) = viewModelScope.launch {
+        runCatching { timetableRepository.deleteTeacher(subject) }
     }
 
     fun saveHoliday(range: HolidayRange) = viewModelScope.launch {
@@ -288,6 +382,16 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
 
     fun updateSignalDuration(seconds: Int) = viewModelScope.launch {
         settingsRepository.setSignalDurationSeconds(seconds)
+    }
+
+    fun updateHomeworkReminders(value: Boolean) = viewModelScope.launch {
+        settingsRepository.setHomeworkRemindersEnabled(value)
+        container.homeworkReminderScheduler.schedule()
+    }
+
+    fun updateHomeworkReminderMinutes(minutes: Int) = viewModelScope.launch {
+        settingsRepository.setHomeworkReminderMinutes(minutes)
+        container.homeworkReminderScheduler.schedule()
     }
 
     suspend fun buildDiagnostics(now: Instant = Instant.now()): DiagnosticsUiData =

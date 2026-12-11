@@ -32,6 +32,7 @@ class SystemEventReceiver : BroadcastReceiver() {
             try {
                 app.container.timetableRepository.ensureInitialized()
                 app.container.alarmScheduler.scheduleAll(immediateIfActive = true)
+                app.container.homeworkReminderScheduler.schedule()
 
                 val snapshot = app.container.snapshotRepository.load()
                 val now = Instant.now()

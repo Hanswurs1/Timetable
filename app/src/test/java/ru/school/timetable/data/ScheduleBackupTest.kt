@@ -58,7 +58,10 @@ class ScheduleBackupTest {
     @Test
     fun `unknown fields and a newer schema are rejected`() {
         val raw = ScheduleCodec.encode(backup)
-        val newer = raw.replace("\"schemaVersion\": 2", "\"schemaVersion\": 3")
+        val newer = raw.replace(
+            Regex("\"schemaVersion\"\\s*:\\s*\\d+"),
+            "\"schemaVersion\": 999",
+        )
         assertThrows(IllegalArgumentException::class.java) {
             ScheduleCodec.decode(newer)
         }

@@ -1,6 +1,7 @@
 package ru.school.timetable.ui.screens
 
 import android.Manifest
+import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import ru.school.timetable.R
@@ -54,6 +56,7 @@ import ru.school.timetable.ui.components.rememberSystemState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -81,6 +84,7 @@ fun DiagnosticsScreen(
     val msgExportFailed = stringResource(R.string.message_export_failed)
     val msgImported = stringResource(R.string.message_imported)
     val msgImportFailed = stringResource(R.string.message_import_failed)
+    val msgShareFailed = stringResource(R.string.message_share_failed)
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshTick++ }
 
@@ -137,6 +141,38 @@ fun DiagnosticsScreen(
             } else {
                 showMessage(msgImportFailed)
             }
+        }
+    }
+
+    val shareBackup: () -> Unit = {
+        scope.launch {
+            viewModel.exportBackup().onSuccess { text ->
+                val shared = runCatching {
+                    val uri = withContext(Dispatchers.IO) {
+                        val directory = File(context.cacheDir, "share").apply { mkdirs() }
+                        val file = File(directory, "timetable-backup.json")
+                        file.writeText(text, Charsets.UTF_8)
+                        FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            file,
+                        )
+                    }
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/json"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.app_name))
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(
+                        Intent.createChooser(
+                            send,
+                            context.getString(R.string.share_chooser_title),
+                        ),
+                    )
+                }
+                if (shared.isFailure) showMessage(msgShareFailed)
+            }.onFailure { showMessage(msgShareFailed) }
         }
     }
 
@@ -353,6 +389,12 @@ fun DiagnosticsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            OutlinedButton(
+                onClick = shareBackup,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.diagnostics_share))
+            }
         }
 
         Spacer(Modifier.height(16.dp))

@@ -1,18 +1,29 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
+)
 
 package ru.school.timetable.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -26,7 +37,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,15 +47,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.school.timetable.R
 import ru.school.timetable.domain.model.BellTime
 import ru.school.timetable.domain.model.Lesson
+import ru.school.timetable.domain.model.ScheduleProfile
 import ru.school.timetable.domain.model.Shift
 import ru.school.timetable.domain.model.WeekParity
 import ru.school.timetable.ui.MainViewModel
@@ -53,6 +71,7 @@ import ru.school.timetable.ui.components.TimePickerDialog
 import ru.school.timetable.ui.components.formatMinuteOfDay
 import java.time.DayOfWeek
 import java.util.UUID
+import kotlin.math.roundToInt
 
 private enum class TimeTarget { START, END }
 
@@ -64,6 +83,7 @@ fun EditorScreen(
     val timetable by viewModel.timetable.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val templates by viewModel.templates.collectAsStateWithLifecycle()
+    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val weekdays = stringArrayResource(R.array.weekdays_short)
     val weekdaysFull = stringArrayResource(R.array.weekdays_full)
     val msgLessonSaved = stringResource(R.string.message_lesson_saved)
@@ -74,6 +94,9 @@ fun EditorScreen(
     val msgTemplateSaved = stringResource(R.string.message_template_saved)
     val msgTemplateApplied = stringResource(R.string.message_template_applied)
     val msgTemplateDeleted = stringResource(R.string.message_template_deleted)
+    val msgLessonsSwapped = stringResource(R.string.message_lessons_swapped)
+    val msgReordered = stringResource(R.string.message_reordered)
+    val msgLessonsDeleted = stringResource(R.string.message_lessons_deleted)
 
     var selectedDayName by rememberSaveable { mutableStateOf(DayOfWeek.MONDAY.name) }
     val selectedDay = runCatching { DayOfWeek.valueOf(selectedDayName) }.getOrDefault(DayOfWeek.MONDAY)
@@ -93,6 +116,56 @@ fun EditorScreen(
     var addingBell by remember { mutableStateOf(false) }
     var showCopyDialog by remember { mutableStateOf(false) }
     var showSaveTemplate by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(setOf<String>()) }
+    var deletingSelection by remember { mutableStateOf(false) }
+
+    LaunchedEffect(snapshot.profileId, selectedDay) {
+        selectedIds = emptySet()
+    }
+
+    val toggleSelection: (Lesson) -> Unit = { lesson ->
+        selectedIds = if (lesson.id in selectedIds) {
+            selectedIds - lesson.id
+        } else {
+            selectedIds + lesson.id
+        }
+    }
+
+    val startNewLesson: (Int) -> Unit = { number ->
+        val bell = bells.firstOrNull { it.number == number }
+        val start = bell?.startMinute ?: defaultStartMinute(snapshot.activeShift, number)
+        editingLesson = Lesson(
+            id = UUID.randomUUID().toString(),
+            number = number,
+            startMinute = start,
+            endMinute = bell?.endMinute ?: (start + 45).coerceAtMost(1440),
+            shift = snapshot.activeShift,
+        )
+    }
+
+    val swapSelected: () -> Unit = {
+        val ids = lessons.filter { it.id in selectedIds }.map { it.id }
+        if (ids.size == 2) {
+            viewModel.swapLessons(ids[0], ids[1])
+            selectedIds = emptySet()
+            showMessage(msgLessonsSwapped)
+        }
+    }
+
+    val moveSelected: (Int) -> Unit = { delta ->
+        if (selectedIds.size == 1) {
+            val id = selectedIds.first()
+            val index = lessons.indexOfFirst { it.id == id }
+            val target = index + delta
+            if (index >= 0 && target in lessons.indices) {
+                val ids = lessons.map { it.id }.toMutableList()
+                val moved = ids.removeAt(index)
+                ids.add(target, moved)
+                viewModel.reorderLessons(selectedDay, ids)
+                showMessage(msgReordered)
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -101,6 +174,33 @@ fun EditorScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        if (profiles.size > 1) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                profiles.forEach { profile ->
+                    FilterChip(
+                        selected = profile.id == snapshot.profileId,
+                        onClick = { viewModel.setActiveProfile(profile.id) },
+                        label = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(9.dp)
+                                        .background(Color(profile.colorArgb), CircleShape),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(profile.name)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -127,6 +227,61 @@ fun EditorScreen(
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
         )
+
+        if (selectedIds.isNotEmpty()) {
+            SectionCard(
+                title = stringResource(R.string.editor_selected_count, selectedIds.size),
+            ) {
+                Text(
+                    text = stringResource(R.string.editor_selection_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { deletingSelection = true },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.action_delete))
+                    }
+                    OutlinedButton(
+                        onClick = swapSelected,
+                        enabled = selectedIds.size == 2,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.action_swap))
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { moveSelected(-1) },
+                        enabled = selectedIds.size == 1,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.action_move_up))
+                    }
+                    OutlinedButton(
+                        onClick = { moveSelected(1) },
+                        enabled = selectedIds.size == 1,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.action_move_down))
+                    }
+                    OutlinedButton(
+                        onClick = { selectedIds = emptySet() },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.action_clear_selection))
+                    }
+                }
+            }
+        }
 
         SectionCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -168,6 +323,25 @@ fun EditorScreen(
                 lessons.forEach { lesson ->
                     LessonEditorRow(
                         lesson = lesson,
+                        selected = lesson.id in selectedIds,
+                        onToggle = { toggleSelection(lesson) },
+                        onDoubleClick = {
+                            val other = selectedIds.firstOrNull { it != lesson.id }
+                            if (other != null) {
+                                viewModel.swapLessons(lesson.id, other)
+                                selectedIds = emptySet()
+                                showMessage(msgLessonsSwapped)
+                            } else {
+                                selectedIds = selectedIds + lesson.id
+                            }
+                        },
+                        onSwipeDelete = {
+                            if (selectedIds.isNotEmpty()) {
+                                deletingSelection = true
+                            } else {
+                                deletingLesson = lesson
+                            }
+                        },
                         onEdit = { editingLesson = lesson },
                         onDelete = { deletingLesson = lesson },
                     )
@@ -178,19 +352,49 @@ fun EditorScreen(
                     val nextNumber = (1..20).firstOrNull { number ->
                         lessons.none { it.number == number }
                     } ?: 20
-                    val bell = bells.firstOrNull { it.number == nextNumber }
-                    val start = bell?.startMinute ?: defaultStartMinute(snapshot.activeShift, nextNumber)
-                    editingLesson = Lesson(
-                        id = UUID.randomUUID().toString(),
-                        number = nextNumber,
-                        startMinute = start,
-                        endMinute = bell?.endMinute ?: (start + 45).coerceAtMost(1440),
-                        shift = snapshot.activeShift,
-                    )
+                    startNewLesson(nextNumber)
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.editor_add_lesson))
+            }
+        }
+
+        val emptyBells = bells.filter { bell -> lessons.none { it.number == bell.number } }
+        if (emptyBells.isNotEmpty()) {
+            SectionCard(title = stringResource(R.string.editor_quick_add_title)) {
+                Text(
+                    text = stringResource(R.string.editor_quick_add_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    emptyBells.forEach { bell ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .combinedClickable(
+                                    onClick = { startNewLesson(bell.number) },
+                                    onLongClick = { startNewLesson(bell.number) },
+                                )
+                                .background(
+                                    MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    MaterialTheme.shapes.medium,
+                                )
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.editor_quick_add_cell,
+                                    bell.number,
+                                    "${formatMinuteOfDay(bell.startMinute)}–" +
+                                        formatMinuteOfDay(bell.endMinute),
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -358,6 +562,33 @@ fun EditorScreen(
         )
     }
 
+    if (deletingSelection) {
+        AlertDialog(
+            onDismissRequest = { deletingSelection = false },
+            title = { Text(stringResource(R.string.editor_delete_selected_title)) },
+            text = {
+                Text(stringResource(R.string.editor_delete_selected_text, selectedIds.size))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteLessons(selectedIds)
+                        selectedIds = emptySet()
+                        deletingSelection = false
+                        showMessage(msgLessonsDeleted)
+                    },
+                ) {
+                    Text(stringResource(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingSelection = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
     if (showCopyDialog) {
         CopyDayDialog(
             source = selectedDay,
@@ -426,15 +657,47 @@ fun EditorScreen(
 @Composable
 private fun LessonEditorRow(
     lesson: Lesson,
+    selected: Boolean,
+    onToggle: () -> Unit,
+    onDoubleClick: () -> Unit,
+    onSwipeDelete: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    var dragOffset by remember(lesson.id) { mutableFloatStateOf(0f) }
+    val thresholdPx = with(LocalDensity.current) { 96.dp.toPx() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp),
+            .offset { IntOffset(dragOffset.roundToInt(), 0) }
+            .pointerInput(lesson.id) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        if (dragOffset >= thresholdPx) onSwipeDelete()
+                        dragOffset = 0f
+                    },
+                    onDragCancel = { dragOffset = 0f },
+                ) { change, dragAmount ->
+                    change.consume()
+                    dragOffset = (dragOffset + dragAmount).coerceAtLeast(0f)
+                }
+            }
+            .combinedClickable(
+                onClick = onToggle,
+                onDoubleClick = onDoubleClick,
+            )
+            .background(
+                color = if (selected) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    Color.Transparent
+                },
+                shape = MaterialTheme.shapes.medium,
+            )
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Checkbox(checked = selected, onCheckedChange = { onToggle() })
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = if (lesson.title.isBlank()) {

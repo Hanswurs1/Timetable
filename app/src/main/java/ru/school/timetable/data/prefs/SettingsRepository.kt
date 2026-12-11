@@ -42,6 +42,8 @@ class SettingsRepository(private val context: Context) {
         val rampVolume = booleanPreferencesKey("ramp_volume")
         val ignoreDnd = booleanPreferencesKey("ignore_dnd")
         val duration = intPreferencesKey("signal_duration")
+        val homeworkReminders = booleanPreferencesKey("homework_reminders")
+        val homeworkReminderMinute = intPreferencesKey("homework_reminder_minute")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data
@@ -92,6 +94,12 @@ class SettingsRepository(private val context: Context) {
     suspend fun setSignalDurationSeconds(value: Int) =
         edit(Keys.duration, value.coerceIn(1, 10))
 
+    suspend fun setHomeworkRemindersEnabled(value: Boolean) =
+        edit(Keys.homeworkReminders, value)
+
+    suspend fun setHomeworkReminderMinutes(value: Int) =
+        edit(Keys.homeworkReminderMinute, value.coerceIn(0, 23 * 60 + 59))
+
     private suspend fun <T> edit(key: Preferences.Key<T>, value: T) {
         context.settingsDataStore.edit { it[key] = value }
     }
@@ -126,6 +134,9 @@ class SettingsRepository(private val context: Context) {
             rampVolume = prefs[Keys.rampVolume] ?: false,
             ignoreDnd = prefs[Keys.ignoreDnd] ?: false,
             signalDurationSeconds = (prefs[Keys.duration] ?: 8).coerceIn(1, 10),
+            homeworkRemindersEnabled = prefs[Keys.homeworkReminders] ?: true,
+            homeworkReminderMinutes = (prefs[Keys.homeworkReminderMinute] ?: 18 * 60)
+                .coerceIn(0, 23 * 60 + 59),
         )
     }
 

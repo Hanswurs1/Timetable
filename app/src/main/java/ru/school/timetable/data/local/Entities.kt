@@ -4,18 +4,32 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "weekdays")
+/** Отдельное расписание: школа, музыкальная школа, репетитор. */
+@Entity(tableName = "schedule_profiles")
+data class ScheduleProfileEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val colorArgb: Int,
+    val sortOrder: Int,
+)
+
+@Entity(
+    tableName = "weekdays",
+    primaryKeys = ["profileId", "dayOfWeek"],
+)
 data class WeekdayEntity(
-    @PrimaryKey val dayOfWeek: Int,
+    val profileId: String,
+    val dayOfWeek: Int,
     val isDayOff: Boolean,
 )
 
 @Entity(
     tableName = "lessons",
-    indices = [Index("dayOfWeek")],
+    indices = [Index(value = ["profileId", "dayOfWeek"])],
 )
 data class LessonEntity(
     @PrimaryKey val id: String,
+    val profileId: String,
     val dayOfWeek: Int,
     val number: Int,
     val title: String,
@@ -25,14 +39,15 @@ data class LessonEntity(
 )
 
 /**
- * Время звонков хранится отдельно от уроков. Ключ — смена и номер урока;
- * поэтому один и тот же номер во всех днях недели имеет одинаковое время.
+ * Время звонков хранится отдельно от уроков. Ключ — расписание, смена и номер
+ * урока; поэтому один и тот же номер во всех днях недели имеет одинаковое время.
  */
 @Entity(
     tableName = "bell_times",
-    primaryKeys = ["shift", "number"],
+    primaryKeys = ["profileId", "shift", "number"],
 )
 data class BellTimeEntity(
+    val profileId: String,
     val shift: String,
     val number: Int,
     val startMinute: Int,
@@ -42,14 +57,19 @@ data class BellTimeEntity(
 @Entity(tableName = "holidays")
 data class HolidayEntity(
     @PrimaryKey val id: String,
+    val profileId: String,
     val title: String,
     val startEpochDay: Long,
     val endEpochDay: Long,
 )
 
-@Entity(tableName = "date_overrides")
+@Entity(
+    tableName = "date_overrides",
+    primaryKeys = ["profileId", "dateEpochDay"],
+)
 data class DateOverrideEntity(
-    @PrimaryKey val dateEpochDay: Long,
+    val profileId: String,
+    val dateEpochDay: Long,
     val kind: String,
     val note: String,
     /** CSV идентификаторов отменённых уроков. */
@@ -61,6 +81,7 @@ data class DateOverrideEntity(
 @Entity(tableName = "templates")
 data class TemplateEntity(
     @PrimaryKey val id: String,
+    val profileId: String,
     val name: String,
     val isDayOff: Boolean,
     val lessonsJson: String,
@@ -73,4 +94,52 @@ data class ScheduleMetaEntity(
     val activeShift: String = "FIRST",
     val alternatingWeeksEnabled: Boolean = false,
     val weekAAnchorEpochDay: Long,
+    val activeProfileId: String = "main",
+)
+
+/** Домашнее задание. */
+@Entity(
+    tableName = "homework",
+    indices = [Index(value = ["profileId", "dueEpochDay"])],
+)
+data class HomeworkEntity(
+    @PrimaryKey val id: String,
+    val profileId: String,
+    val dateEpochDay: Long,
+    val lessonNumber: Int,
+    val subject: String,
+    val title: String,
+    val dueEpochDay: Long,
+    val done: Boolean,
+    val kind: String,
+    val createdAtEpochMillis: Long,
+)
+
+/** Заметка по уроку. */
+@Entity(
+    tableName = "notes",
+    indices = [Index(value = ["profileId", "dateEpochDay"])],
+)
+data class NoteEntity(
+    @PrimaryKey val id: String,
+    val profileId: String,
+    val dateEpochDay: Long,
+    val subject: String,
+    val text: String,
+    val createdAtEpochMillis: Long,
+    val updatedAtEpochMillis: Long,
+)
+
+/** Словарь преподавателей. Ключ — предмет внутри расписания. */
+@Entity(
+    tableName = "teachers",
+    primaryKeys = ["profileId", "subject"],
+)
+data class TeacherEntity(
+    val profileId: String,
+    val subject: String,
+    val name: String,
+    val contact: String,
+    val room: String,
+    val updatedAtEpochMillis: Long,
 )

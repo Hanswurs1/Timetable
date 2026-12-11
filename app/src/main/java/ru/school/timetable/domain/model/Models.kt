@@ -4,12 +4,21 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /** Чётность учебной недели. EVERY означает предмет/урок каждую неделю. */
 enum class WeekParity { EVERY, A, B }
 
 /** Смена: позволяет хранить два независимых набора уроков. */
 enum class Shift { FIRST, SECOND }
+
+/** Отдельное расписание: школа, музыкальная школа, репетитор и т. п. */
+data class ScheduleProfile(
+    val id: String,
+    val name: String,
+    val colorArgb: Int,
+    val sortOrder: Int = 0,
+)
 
 /**
  * Звонок: единое время начала и конца для номера урока в смене.
@@ -33,6 +42,7 @@ data class BellTime(
 /**
  * Урок. startMinute/endMinute — уже разрешённое время из BellTime;
  * в базе эти поля не хранятся и не редактируются отдельно от звонков.
+ * teacherName/teacherContact подставляются из словаря преподавателей по предмету.
  */
 data class Lesson(
     val id: String,
@@ -43,6 +53,8 @@ data class Lesson(
     val endMinute: Int,
     val shift: Shift = Shift.FIRST,
     val parity: WeekParity = WeekParity.EVERY,
+    val teacherName: String = "",
+    val teacherContact: String = "",
 ) {
     val durationMinutes: Int get() = endMinute - startMinute
     val isValid: Boolean get() = startMinute in 0..1439 && endMinute in 1..1440 && endMinute > startMinute
@@ -78,6 +90,46 @@ data class DateOverride(
     val lessons: List<Lesson> = emptyList(),
 )
 
+/** Тип домашнего задания: обычное, контрольная, проект или устный ответ. */
+enum class HomeworkKind { TASK, TEST, PROJECT, ORAL }
+
+/** Домашнее задание, привязанное к дате урока и предмету. */
+data class Homework(
+    val id: String,
+    val date: LocalDate,
+    val lessonNumber: Int,
+    val subject: String,
+    val title: String,
+    val dueDate: LocalDate,
+    val done: Boolean = false,
+    val kind: HomeworkKind = HomeworkKind.TASK,
+) {
+    fun isOverdue(today: LocalDate): Boolean = !done && dueDate.isBefore(today)
+
+    fun isDueToday(today: LocalDate): Boolean = !done && dueDate == today
+
+    fun isDueTomorrow(today: LocalDate): Boolean = !done && dueDate == today.plusDays(1)
+
+    fun daysUntilDue(today: LocalDate): Long = ChronoUnit.DAYS.between(today, dueDate)
+}
+
+/** Короткая заметка по уроку: формула, тема, вопрос преподавателю. */
+data class LessonNote(
+    val id: String,
+    val date: LocalDate,
+    val subject: String,
+    val text: String,
+    val updatedAtEpochMillis: Long,
+)
+
+/** Запись словаря преподавателей. Ключ — предмет в рамках расписания. */
+data class Teacher(
+    val subject: String,
+    val name: String,
+    val contact: String = "",
+    val room: String = "",
+)
+
 data class Timetable(
     val days: Map<DayOfWeek, DaySchedule>,
     val holidays: List<HolidayRange> = emptyList(),
@@ -86,12 +138,18 @@ data class Timetable(
     val alternatingWeeksEnabled: Boolean = false,
     val weekAStartMonday: LocalDate = LocalDate.of(2024, 1, 1),
     val bellTimes: List<BellTime> = emptyList(),
+    val profileId: String = "main",
+    val homework: List<Homework> = emptyList(),
 ) {
     fun day(dayOfWeek: DayOfWeek): DaySchedule =
         days[dayOfWeek] ?: DaySchedule(dayOfWeek = dayOfWeek, isDayOff = true)
 
     fun bellTime(shift: Shift, number: Int): BellTime? =
         bellTimes.firstOrNull { it.shift == shift && it.number == number }
+
+    fun homeworkFor(date: LocalDate, subject: String): List<Homework> = homework.filter {
+        it.date == date && it.subject.equals(subject.trim(), ignoreCase = true)
+    }
 }
 
 enum class DayKind { SCHOOL_DAY, DAY_OFF, HOLIDAY }

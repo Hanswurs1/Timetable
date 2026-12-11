@@ -27,7 +27,11 @@ class NotificationPublisher(
     suspend fun prepare(now: Instant = Instant.now()): PreparedLiveNotification {
         val snapshot = snapshotRepository.load()
         val state = snapshot.engine().stateAt(now, ZoneId.systemDefault())
-        return PreparedLiveNotification(factory.buildLive(state, snapshot.settings, now), state, snapshot)
+        return PreparedLiveNotification(
+            factory.buildLive(state, snapshot.settings, now, snapshot.timetable.homework),
+            state,
+            snapshot,
+        )
     }
 
     suspend fun publishLatest(now: Instant = Instant.now()): PreparedLiveNotification {

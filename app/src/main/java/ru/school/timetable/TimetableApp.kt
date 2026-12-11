@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import ru.school.timetable.alarm.AlarmScheduler
+import ru.school.timetable.alarm.HomeworkReminderScheduler
 import ru.school.timetable.core.SnapshotRepository
 import ru.school.timetable.data.TimetableRepository
 import ru.school.timetable.data.local.TimetableDatabase
@@ -41,6 +42,7 @@ class AppContainer(context: Context) {
         factory = notificationFactory,
     )
     val alarmScheduler = AlarmScheduler(appContext, snapshotRepository)
+    val homeworkReminderScheduler = HomeworkReminderScheduler(appContext, snapshotRepository)
     val signalPlayer = SignalPlayer(appContext)
 }
 

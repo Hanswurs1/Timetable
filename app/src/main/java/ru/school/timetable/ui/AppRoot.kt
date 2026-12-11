@@ -36,19 +36,27 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import ru.school.timetable.R
+import ru.school.timetable.ui.screens.AnalyticsScreen
 import ru.school.timetable.ui.screens.DiagnosticsScreen
 import ru.school.timetable.ui.screens.EditorScreen
 import ru.school.timetable.ui.screens.ExceptionsScreen
 import ru.school.timetable.ui.screens.HomeScreen
+import ru.school.timetable.ui.screens.HomeworkScreen
+import ru.school.timetable.ui.screens.NotesScreen
 import ru.school.timetable.ui.screens.OnboardingScreen
 import ru.school.timetable.ui.screens.SettingsScreen
+import ru.school.timetable.ui.screens.TeachersScreen
 
 private enum class Destination {
     HOME,
     EDITOR,
+    HOMEWORK,
     SETTINGS,
     EXCEPTIONS,
     DIAGNOSTICS,
+    NOTES,
+    TEACHERS,
+    ANALYTICS,
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,12 +92,19 @@ fun AppRoot(viewModel: MainViewModel) {
     val title = when (destination) {
         Destination.HOME -> stringResource(R.string.nav_schedule)
         Destination.EDITOR -> stringResource(R.string.nav_editor)
+        Destination.HOMEWORK -> stringResource(R.string.homework_title)
         Destination.SETTINGS -> stringResource(R.string.nav_settings)
         Destination.EXCEPTIONS -> stringResource(R.string.exceptions_title)
         Destination.DIAGNOSTICS -> stringResource(R.string.diagnostics_title)
+        Destination.NOTES -> stringResource(R.string.notes_title)
+        Destination.TEACHERS -> stringResource(R.string.teachers_title)
+        Destination.ANALYTICS -> stringResource(R.string.analytics_title)
     }
     val isSecondary = destination == Destination.EXCEPTIONS ||
-        destination == Destination.DIAGNOSTICS
+        destination == Destination.DIAGNOSTICS ||
+        destination == Destination.NOTES ||
+        destination == Destination.TEACHERS ||
+        destination == Destination.ANALYTICS
 
     Scaffold(
         topBar = {
@@ -122,9 +137,18 @@ fun AppRoot(viewModel: MainViewModel) {
                     label = { Text(stringResource(R.string.nav_editor)) },
                 )
                 NavigationBarItem(
+                    selected = destination == Destination.HOMEWORK,
+                    onClick = { destinationName = Destination.HOMEWORK.name },
+                    icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
+                    label = { Text(stringResource(R.string.nav_homework)) },
+                )
+                NavigationBarItem(
                     selected = destination == Destination.SETTINGS ||
                         destination == Destination.EXCEPTIONS ||
-                        destination == Destination.DIAGNOSTICS,
+                        destination == Destination.DIAGNOSTICS ||
+                        destination == Destination.NOTES ||
+                        destination == Destination.TEACHERS ||
+                        destination == Destination.ANALYTICS,
                     onClick = { destinationName = Destination.SETTINGS.name },
                     icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                     label = { Text(stringResource(R.string.nav_settings)) },
@@ -143,6 +167,8 @@ fun AppRoot(viewModel: MainViewModel) {
                     viewModel = viewModel,
                     onOpenEditor = { destinationName = Destination.EDITOR.name },
                     onOpenSettings = { destinationName = Destination.SETTINGS.name },
+                    onOpenHomework = { destinationName = Destination.HOMEWORK.name },
+                    onOpenAnalytics = { destinationName = Destination.ANALYTICS.name },
                 )
 
                 Destination.EDITOR -> EditorScreen(
@@ -150,10 +176,19 @@ fun AppRoot(viewModel: MainViewModel) {
                     showMessage = showMessage,
                 )
 
+                Destination.HOMEWORK -> HomeworkScreen(
+                    viewModel = viewModel,
+                    showMessage = showMessage,
+                )
+
                 Destination.SETTINGS -> SettingsScreen(
                     viewModel = viewModel,
+                    showMessage = showMessage,
                     onOpenExceptions = { destinationName = Destination.EXCEPTIONS.name },
                     onOpenDiagnostics = { destinationName = Destination.DIAGNOSTICS.name },
+                    onOpenNotes = { destinationName = Destination.NOTES.name },
+                    onOpenTeachers = { destinationName = Destination.TEACHERS.name },
+                    onOpenAnalytics = { destinationName = Destination.ANALYTICS.name },
                 )
 
                 Destination.EXCEPTIONS -> ExceptionsScreen(
@@ -165,6 +200,18 @@ fun AppRoot(viewModel: MainViewModel) {
                     viewModel = viewModel,
                     showMessage = showMessage,
                 )
+
+                Destination.NOTES -> NotesScreen(
+                    viewModel = viewModel,
+                    showMessage = showMessage,
+                )
+
+                Destination.TEACHERS -> TeachersScreen(
+                    viewModel = viewModel,
+                    showMessage = showMessage,
+                )
+
+                Destination.ANALYTICS -> AnalyticsScreen(viewModel = viewModel)
             }
         }
     }

@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,11 +17,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -29,24 +33,34 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.school.timetable.R
+import ru.school.timetable.data.ProfileTimetable
 import ru.school.timetable.domain.ScheduleEngine
 import ru.school.timetable.domain.model.DayKind
 import ru.school.timetable.domain.model.DayState
+import ru.school.timetable.domain.model.Homework
 import ru.school.timetable.domain.model.Lesson
 import ru.school.timetable.domain.model.OffReason
 import ru.school.timetable.domain.model.Phase
+import ru.school.timetable.domain.model.ScheduleProfile
+import ru.school.timetable.domain.model.Timetable
+import ru.school.timetable.domain.model.WeekParity
 import ru.school.timetable.ui.MainViewModel
 import ru.school.timetable.ui.components.PermissionCard
 import ru.school.timetable.ui.components.SectionCard
@@ -59,10 +73,13 @@ import ru.school.timetable.ui.components.notificationSettingsIntent
 import ru.school.timetable.ui.components.notificationsGranted
 import ru.school.timetable.ui.components.rememberNow
 import ru.school.timetable.ui.components.rememberSystemState
+import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 @Composable
@@ -70,16 +87,20 @@ fun HomeScreen(
     viewModel: MainViewModel,
     onOpenEditor: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenHomework: () -> Unit,
+    onOpenAnalytics: () -> Unit,
 ) {
     val timetable by viewModel.timetable.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+    val allTimetables by viewModel.allTimetables.collectAsStateWithLifecycle()
+    val homework by viewModel.homework.collectAsStateWithLifecycle()
     val now by rememberNow()
     val context = LocalContext.current
     val zone = remember { ZoneId.systemDefault() }
-    val engine = remember(timetable) { timetable?.let(::ScheduleEngine) }
-    val state = remember(engine, now) {
-        engine?.stateAt(now, zone)
-    } ?: return
+    val snapshot = timetable ?: return
+    val engine = remember(snapshot) { ScheduleEngine(snapshot) }
+    val state = remember(engine, now) { engine.stateAt(now, zone) }
 
     val notificationGranted = rememberSystemState { notificationsGranted(context) }
     val exactGranted = rememberSystemState { exactAlarmsGranted(context) }
@@ -103,7 +124,20 @@ fun HomeScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        ProfileSwitcher(
+            profiles = profiles,
+            activeProfileId = snapshot.profileId,
+            onSelect = viewModel::setActiveProfile,
+        )
+
         HeroCard(state = state, now = now)
+
+        HomeworkSummaryCard(
+            homework = homework,
+            today = state.date,
+            onOpenHomework = onOpenHomework,
+            onOpenAnalytics = onOpenAnalytics,
+        )
 
         if (!notificationGranted || !exactGranted) {
             Text(
@@ -150,6 +184,11 @@ fun HomeScreen(
         }
 
         TodayScheduleCard(state = state, weekdays = weekdays)
+
+        WeekPagerCard(
+            timetable = snapshot,
+            allTimetables = allTimetables,
+        )
 
         if (state.kind != DayKind.SCHOOL_DAY || state.phase == Phase.AFTER_SCHOOL) {
             NextSchoolCard(state = state, weekdays = weekdays)
@@ -437,6 +476,13 @@ private fun LessonRow(lesson: Lesson, isCurrent: Boolean, isPast: Boolean) {
                 fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )
+            if (lesson.teacherName.isNotBlank()) {
+                Text(
+                    text = lesson.teacherName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (lesson.room.isNotBlank()) {
                 Text(
                     text = stringResource(R.string.editor_room_short, lesson.room),
@@ -486,3 +532,230 @@ private fun NextSchoolCard(state: DayState, weekdays: Array<String>) {
 
 private fun timeRange(lesson: Lesson): String =
     "${formatMinuteOfDay(lesson.startMinute)}–${formatMinuteOfDay(lesson.endMinute)}"
+
+@Composable
+private fun ProfileSwitcher(
+    profiles: List<ScheduleProfile>,
+    activeProfileId: String,
+    onSelect: (String) -> Unit,
+) {
+    if (profiles.size <= 1) return
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        profiles.forEach { profile ->
+            FilterChip(
+                selected = profile.id == activeProfileId,
+                onClick = { onSelect(profile.id) },
+                label = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .background(Color(profile.colorArgb), CircleShape),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(profile.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeworkSummaryCard(
+    homework: List<Homework>,
+    today: LocalDate,
+    onOpenHomework: () -> Unit,
+    onOpenAnalytics: () -> Unit,
+) {
+    val dueToday = homework.count { !it.done && it.dueDate == today }
+    val dueTomorrow = homework.count { !it.done && it.dueDate == today.plusDays(1) }
+    val overdue = homework.count { it.isOverdue(today) }
+    SectionCard(title = stringResource(R.string.home_homework_title)) {
+        if (dueToday == 0 && dueTomorrow == 0 && overdue == 0) {
+            Text(
+                text = stringResource(R.string.home_homework_none),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            if (dueToday > 0) {
+                Text(
+                    text = stringResource(R.string.home_homework_due_today, dueToday),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            if (dueTomorrow > 0) {
+                Text(
+                    text = stringResource(R.string.home_homework_due_tomorrow, dueTomorrow),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            if (overdue > 0) {
+                Text(
+                    text = stringResource(R.string.home_homework_overdue, overdue),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(onClick = onOpenHomework, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.home_homework_open))
+            }
+            OutlinedButton(onClick = onOpenAnalytics, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.home_analytics_open))
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekPagerCard(
+    timetable: Timetable,
+    allTimetables: List<ProfileTimetable>,
+) {
+    var combined by rememberSaveable { mutableStateOf(false) }
+    val pagerState = rememberPagerState(initialPage = 1) { 3 }
+    val today = remember { LocalDate.now() }
+    val monday = remember(today) {
+        today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    }
+    val weekdays = stringArrayResource(R.array.weekdays_short)
+    val engine = remember(timetable) { ScheduleEngine(timetable) }
+    val pageWeekStart = monday.plusWeeks((pagerState.currentPage - 1).toLong())
+    val parity = engine.parityFor(pageWeekStart)
+    val parityText = when (parity) {
+        WeekParity.A -> stringResource(R.string.parity_a)
+        WeekParity.B -> stringResource(R.string.parity_b)
+        WeekParity.EVERY -> stringResource(R.string.week_parity_every)
+    }
+
+    SectionCard(title = stringResource(R.string.home_week_title)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.home_week_parity, parityText),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            FilterChip(
+                selected = combined,
+                onClick = { combined = !combined },
+                label = { Text(stringResource(R.string.home_week_combined)) },
+            )
+        }
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(340.dp),
+        ) { page ->
+            val weekStart = monday.plusWeeks((page - 1).toLong())
+            val weekEnd = weekStart.plusDays(6)
+            val byDate = (0..6).map { offset ->
+                val date = weekStart.plusDays(offset.toLong())
+                val lessons = if (!combined) {
+                    engine.effectiveDay(date).lessons
+                        .filter { it.shift == timetable.activeShift }
+                        .map { it to null }
+                } else {
+                    allTimetables.flatMap { profileTimetable ->
+                        ScheduleEngine(profileTimetable.timetable)
+                            .effectiveDay(date)
+                            .lessons
+                            .filter { it.shift == profileTimetable.timetable.activeShift }
+                            .map { it to profileTimetable.profile }
+                    }
+                }
+                date to lessons
+            }.filter { it.second.isNotEmpty() }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.home_week_range,
+                        weekStart.format(
+                            DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
+                                .withLocale(Locale.getDefault()),
+                        ),
+                        weekEnd.format(
+                            DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
+                                .withLocale(Locale.getDefault()),
+                        ),
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (byDate.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.home_week_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                byDate.forEach { (date, lessons) ->
+                    Text(
+                        text = weekdays.getOrElse(date.dayOfWeek.value - 1) { "" } +
+                            " · " + date.dayOfMonth,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    lessons.forEach { (lesson, profile) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (profile != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 4.dp, height = 18.dp)
+                                        .background(Color(profile.colorArgb), CircleShape),
+                                )
+                            }
+                            Text(
+                                text = formatMinuteOfDay(lesson.startMinute),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = if (lesson.title.isBlank()) {
+                                    stringResource(R.string.lesson_plain, lesson.number)
+                                } else {
+                                    lesson.title
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (lesson.room.isNotBlank()) {
+                                Text(
+                                    text = lesson.room,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

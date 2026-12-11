@@ -9,6 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
+        ScheduleProfileEntity::class,
         WeekdayEntity::class,
         LessonEntity::class,
         BellTimeEntity::class,
@@ -16,8 +17,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DateOverrideEntity::class,
         TemplateEntity::class,
         ScheduleMetaEntity::class,
+        HomeworkEntity::class,
+        NoteEntity::class,
+        TeacherEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class TimetableDatabase : RoomDatabase() {
@@ -86,13 +90,210 @@ abstract class TimetableDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Схема 3 добавляет несколько расписаний и новые сущности: домашние
+         * задания, заметки и словарь преподавателей. Все существующие данные
+         * переносятся в расписание «Школа» без потерь.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `schedule_profiles` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`colorArgb` INTEGER NOT NULL, " +
+                        "`sortOrder` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))",
+                )
+                db.execSQL(
+                    "INSERT OR IGNORE INTO `schedule_profiles` " +
+                        "(`id`, `name`, `colorArgb`, `sortOrder`) " +
+                        "VALUES ('main', 'Школа', -13739009, 0)",
+                )
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `lessons_new` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`profileId` TEXT NOT NULL, " +
+                        "`dayOfWeek` INTEGER NOT NULL, " +
+                        "`number` INTEGER NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`room` TEXT NOT NULL, " +
+                        "`shift` TEXT NOT NULL, " +
+                        "`parity` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`id`))",
+                )
+                db.execSQL(
+                    "INSERT INTO `lessons_new` " +
+                        "(`id`, `profileId`, `dayOfWeek`, `number`, `title`, `room`, `shift`, `parity`) " +
+                        "SELECT `id`, 'main', `dayOfWeek`, `number`, `title`, `room`, `shift`, `parity` " +
+                        "FROM `lessons`",
+                )
+                db.execSQL("DROP TABLE `lessons`")
+                db.execSQL("ALTER TABLE `lessons_new` RENAME TO `lessons`")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_lessons_profileId_dayOfWeek` " +
+                        "ON `lessons` (`profileId`, `dayOfWeek`)",
+                )
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `weekdays_new` (" +
+                        "`profileId` TEXT NOT NULL, " +
+                        "`dayOfWeek` INTEGER NOT NULL, " +
+                        "`isDayOff` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`profileId`, `dayOfWeek`))",
+                )
+                db.execSQL(
+                    "INSERT INTO `weekdays_new` (`profileId`, `dayOfWeek`, `isDayOff`) " +
+                        "SELECT 'main', `dayOfWeek`, `isDayOff` FROM `weekdays`",
+                )
+                db.execSQL("DROP TABLE `weekdays`")
+                db.execSQL("ALTER TABLE `weekdays_new` RENAME TO `weekdays`")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `bell_times_new` (" +
+                        "`profileId` TEXT NOT NULL, " +
+                        "`shift` TEXT NOT NULL, " +
+                        "`number` INTEGER NOT NULL, " +
+                        "`startMinute` INTEGER NOT NULL, " +
+                        "`endMinute` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`profileId`, `shift`, `number`))",
+                )
+                db.execSQL(
+                    "INSERT INTO `bell_times_new` " +
+                        "(`profileId`, `shift`, `number`, `startMinute`, `endMinute`) " +
+                        "SELECT 'main', `shift`, `number`, `startMinute`, `endMinute` FROM `bell_times`",
+                )
+                db.execSQL("DROP TABLE `bell_times`")
+                db.execSQL("ALTER TABLE `bell_times_new` RENAME TO `bell_times`")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `holidays_new` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`profileId` TEXT NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`startEpochDay` INTEGER NOT NULL, " +
+                        "`endEpochDay` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))",
+                )
+                db.execSQL(
+                    "INSERT INTO `holidays_new` " +
+                        "(`id`, `profileId`, `title`, `startEpochDay`, `endEpochDay`) " +
+                        "SELECT `id`, 'main', `title`, `startEpochDay`, `endEpochDay` FROM `holidays`",
+                )
+                db.execSQL("DROP TABLE `holidays`")
+                db.execSQL("ALTER TABLE `holidays_new` RENAME TO `holidays`")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `date_overrides_new` (" +
+                        "`profileId` TEXT NOT NULL, " +
+                        "`dateEpochDay` INTEGER NOT NULL, " +
+                        "`kind` TEXT NOT NULL, " +
+                        "`note` TEXT NOT NULL, " +
+                        "`canceledLessonIds` TEXT NOT NULL, " +
+                        "`customLessonsJson` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`profileId`, `dateEpochDay`))",
+                )
+                db.execSQL(
+                    "INSERT INTO `date_overrides_new` " +
+                        "(`profileId`, `dateEpochDay`, `kind`, `note`, `canceledLessonIds`, `customLessonsJson`) " +
+                        "SELECT 'main', `dateEpochDay`, `kind`, `note`, `canceledLessonIds`, `customLessonsJson` " +
+                        "FROM `date_overrides`",
+                )
+                db.execSQL("DROP TABLE `date_overrides`")
+                db.execSQL("ALTER TABLE `date_overrides_new` RENAME TO `date_overrides`")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `templates_new` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`profileId` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`isDayOff` INTEGER NOT NULL, " +
+                        "`lessonsJson` TEXT NOT NULL, " +
+                        "`createdAtEpochMillis` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))",
+                )
+                db.execSQL(
+                    "INSERT INTO `templates_new` " +
+                        "(`id`, `profileId`, `name`, `isDayOff`, `lessonsJson`, `createdAtEpochMillis`) " +
+                        "SELECT `id`, 'main', `name`, `isDayOff`, `lessonsJson`, `createdAtEpochMillis` FROM `templates`",
+                )
+                db.execSQL("DROP TABLE `templates`")
+                db.execSQL("ALTER TABLE `templates_new` RENAME TO `templates`")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `schedule_meta_new` (" +
+                        "`id` INTEGER NOT NULL, " +
+                        "`activeShift` TEXT NOT NULL, " +
+                        "`alternatingWeeksEnabled` INTEGER NOT NULL, " +
+                        "`weekAAnchorEpochDay` INTEGER NOT NULL, " +
+                        "`activeProfileId` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`id`))",
+                )
+                db.execSQL(
+                    "INSERT INTO `schedule_meta_new` " +
+                        "(`id`, `activeShift`, `alternatingWeeksEnabled`, `weekAAnchorEpochDay`, `activeProfileId`) " +
+                        "SELECT `id`, `activeShift`, `alternatingWeeksEnabled`, `weekAAnchorEpochDay`, 'main' " +
+                        "FROM `schedule_meta`",
+                )
+                db.execSQL("DROP TABLE `schedule_meta`")
+                db.execSQL("ALTER TABLE `schedule_meta_new` RENAME TO `schedule_meta`")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `homework` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`profileId` TEXT NOT NULL, " +
+                        "`dateEpochDay` INTEGER NOT NULL, " +
+                        "`lessonNumber` INTEGER NOT NULL, " +
+                        "`subject` TEXT NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`dueEpochDay` INTEGER NOT NULL, " +
+                        "`done` INTEGER NOT NULL, " +
+                        "`kind` TEXT NOT NULL, " +
+                        "`createdAtEpochMillis` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_homework_profileId_dueEpochDay` " +
+                        "ON `homework` (`profileId`, `dueEpochDay`)",
+                )
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `notes` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`profileId` TEXT NOT NULL, " +
+                        "`dateEpochDay` INTEGER NOT NULL, " +
+                        "`subject` TEXT NOT NULL, " +
+                        "`text` TEXT NOT NULL, " +
+                        "`createdAtEpochMillis` INTEGER NOT NULL, " +
+                        "`updatedAtEpochMillis` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_notes_profileId_dateEpochDay` " +
+                        "ON `notes` (`profileId`, `dateEpochDay`)",
+                )
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `teachers` (" +
+                        "`profileId` TEXT NOT NULL, " +
+                        "`subject` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`contact` TEXT NOT NULL, " +
+                        "`room` TEXT NOT NULL, " +
+                        "`updatedAtEpochMillis` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`profileId`, `subject`))",
+                )
+            }
+        }
+
         fun create(context: Context): TimetableDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 TimetableDatabase::class.java,
                 "timetable.db",
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

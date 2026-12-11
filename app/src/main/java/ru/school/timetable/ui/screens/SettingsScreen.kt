@@ -2,6 +2,7 @@
 
 package ru.school.timetable.ui.screens
 
+import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
 import android.content.Intent
@@ -10,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,19 +22,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,10 +50,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ru.school.timetable.R
+import ru.school.timetable.calendar.CalendarSync
 import ru.school.timetable.data.prefs.AccentChoice
 import ru.school.timetable.data.prefs.SignalMode
 import ru.school.timetable.data.prefs.ThemeMode
+import ru.school.timetable.domain.model.ScheduleProfile
 import ru.school.timetable.domain.model.Shift
 import ru.school.timetable.ui.MainViewModel
 import ru.school.timetable.ui.components.AccentDot
@@ -56,19 +69,37 @@ import ru.school.timetable.ui.components.batteryOptimizationIgnored
 import ru.school.timetable.ui.components.batteryOptimizationIntent
 import ru.school.timetable.ui.components.dndAccessIntent
 import ru.school.timetable.ui.components.rememberSystemState
+import java.time.LocalTime
+import java.util.Locale
 import kotlin.math.roundToInt
 
 private val offsetChoices = listOf(1, 2, 3, 5, 10)
+private val profileColors = listOf(
+    0xFF2E5BFF.toInt(),
+    0xFF00796B.toInt(),
+    0xFFB45309.toInt(),
+    0xFFC2185B.toInt(),
+    0xFF6750A4.toInt(),
+    0xFF00695C.toInt(),
+)
 
 @Composable
 fun SettingsScreen(
     viewModel: MainViewModel,
+    showMessage: (String) -> Unit,
     onOpenExceptions: () -> Unit,
     onOpenDiagnostics: () -> Unit,
+    onOpenNotes: () -> Unit,
+    onOpenTeachers: () -> Unit,
+    onOpenAnalytics: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val timetable by viewModel.timetable.collectAsStateWithLifecycle()
+    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var editingProfile by remember { mutableStateOf<ScheduleProfile?>(null) }
+    var deletingProfile by remember { mutableStateOf<ScheduleProfile?>(null) }
 
     val dndGranted = rememberSystemState {
         context.getSystemService(NotificationManager::class.java)
@@ -83,6 +114,35 @@ fun SettingsScreen(
             @Suppress("DEPRECATION")
             val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
             viewModel.updateRingtone(uri?.toString())
+        }
+    }
+
+    val exportToCalendar: () -> Unit = {
+        val snapshot = timetable
+        if (snapshot == null) {
+            showMessage(context.getString(R.string.message_calendar_failed))
+        } else {
+            scope.launch {
+                val created = runCatching {
+                    withContext(Dispatchers.IO) { CalendarSync.export(context, snapshot) }
+                }.getOrNull()
+                showMessage(
+                    if (created != null) {
+                        context.getString(R.string.message_calendar_exported, created)
+                    } else {
+                        context.getString(R.string.message_calendar_failed)
+                    },
+                )
+            }
+        }
+    }
+    val calendarPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        if (grants.values.all { it }) {
+            exportToCalendar()
+        } else {
+            showMessage(context.getString(R.string.message_calendar_denied))
         }
     }
 
@@ -219,6 +279,90 @@ fun SettingsScreen(
                     viewModel.updateWindowPadding(padding.roundToInt())
                 },
             )
+        }
+
+        SectionCard(title = stringResource(R.string.settings_profiles)) {
+            Text(
+                text = stringResource(R.string.settings_profiles_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            profiles.forEach { profile ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { viewModel.setActiveProfile(profile.id) }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(14.dp)
+                            .background(Color(profile.colorArgb), CircleShape),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = profile.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (profile.id == timetable?.profileId) {
+                            FontWeight.SemiBold
+                        } else {
+                            FontWeight.Normal
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (profile.id == timetable?.profileId) {
+                        Text("✓", color = MaterialTheme.colorScheme.primary)
+                    }
+                    TextButton(onClick = { editingProfile = profile }) {
+                        Text(stringResource(R.string.action_edit))
+                    }
+                    if (profiles.size > 1) {
+                        TextButton(onClick = { deletingProfile = profile }) {
+                            Text(stringResource(R.string.action_delete))
+                        }
+                    }
+                }
+            }
+            OutlinedButton(
+                onClick = {
+                    editingProfile = ScheduleProfile(
+                        id = "",
+                        name = "",
+                        colorArgb = profileColors.first(),
+                        sortOrder = profiles.size,
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.profile_add))
+            }
+        }
+
+        SectionCard(title = stringResource(R.string.homework_title)) {
+            LabeledSwitch(
+                title = stringResource(R.string.settings_homework_reminders),
+                subtitle = stringResource(R.string.settings_homework_reminders_desc),
+                checked = settings.homeworkRemindersEnabled,
+                onCheckedChange = viewModel::updateHomeworkReminders,
+            )
+            if (settings.homeworkRemindersEnabled) {
+                Text(
+                    text = stringResource(R.string.settings_homework_reminder_time),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(16, 17, 18, 19, 20).forEach { hour ->
+                        FilterChip(
+                            selected = settings.homeworkReminderMinutes == hour * 60,
+                            onClick = { viewModel.updateHomeworkReminderMinutes(hour * 60) },
+                            label = {
+                                Text(String.format(Locale.getDefault(), "%02d:00", hour))
+                            },
+                        )
+                    }
+                }
+            }
         }
 
         SectionCard(title = stringResource(R.string.settings_signals)) {
@@ -372,6 +516,53 @@ fun SettingsScreen(
             )
         }
 
+        SectionCard(title = stringResource(R.string.settings_tools)) {
+            OutlinedButton(
+                onClick = onOpenTeachers,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.settings_teachers))
+            }
+            OutlinedButton(
+                onClick = onOpenNotes,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.settings_notes))
+            }
+            OutlinedButton(
+                onClick = onOpenAnalytics,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.settings_analytics))
+            }
+            Text(
+                text = stringResource(R.string.settings_calendar),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                text = stringResource(R.string.settings_calendar_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = {
+                    if (CalendarSync.hasPermission(context)) {
+                        exportToCalendar()
+                    } else {
+                        calendarPermissionLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.READ_CALENDAR,
+                                Manifest.permission.WRITE_CALENDAR,
+                            ),
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.settings_calendar_export))
+            }
+        }
+
         SectionCard(title = stringResource(R.string.settings_more)) {
             StateCheck(
                 title = stringResource(R.string.battery_title),
@@ -423,8 +614,117 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(16.dp))
     }
+
+    editingProfile?.let { profile ->
+        ProfileDialog(
+            initial = profile,
+            onDismiss = { editingProfile = null },
+            onSave = { updated ->
+                if (updated.id.isBlank()) {
+                    viewModel.createProfile(updated.name, updated.colorArgb)
+                } else {
+                    viewModel.updateProfile(updated)
+                }
+                editingProfile = null
+            },
+        )
+    }
+
+    deletingProfile?.let { profile ->
+        AlertDialog(
+            onDismissRequest = { deletingProfile = null },
+            title = { Text(stringResource(R.string.profile_delete_title)) },
+            text = { Text(stringResource(R.string.profile_delete_text, profile.name)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteProfile(profile.id) { deleted ->
+                            if (!deleted) showMessage(context.getString(R.string.profile_cannot_delete))
+                        }
+                        deletingProfile = null
+                    },
+                ) {
+                    Text(stringResource(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingProfile = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
 }
 
+@Composable
+private fun ProfileDialog(
+    initial: ScheduleProfile,
+    onDismiss: () -> Unit,
+    onSave: (ScheduleProfile) -> Unit,
+) {
+    var name by remember(initial.id) { mutableStateOf(initial.name) }
+    var color by remember(initial.id) { mutableStateOf(initial.colorArgb) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(
+                    if (initial.id.isBlank()) R.string.profile_add else R.string.profile_edit,
+                ),
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(40) },
+                    label = { Text(stringResource(R.string.profile_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = stringResource(R.string.profile_color),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    profileColors.forEach { value ->
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .background(Color(value), CircleShape)
+                                .clickable { color = value },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (value == color) {
+                                Text("✓", color = Color.White)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onSave(
+                        initial.copy(
+                            name = name.trim(),
+                            colorArgb = color,
+                        ),
+                    )
+                },
+                enabled = name.isNotBlank(),
+            ) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}
 @Composable
 private fun OffsetRow(
     title: String,

@@ -6,6 +6,8 @@ import android.content.Context
 import ru.school.timetable.R
 
 object NotificationChannels {
+    const val HOMEWORK_CHANNEL_ID = "homework_reminders_v1"
+
     /**
      * Канал обязан быть IMPORTANCE_HIGH, чтобы локскрин не понижал уведомление.
      * При этом звук и вибрация канала ВЫКЛЮЧЕНЫ: уведомление перестраивается на
@@ -27,5 +29,17 @@ object NotificationChannels {
             setBypassDnd(false)
         }
         manager.createNotificationChannel(channel)
+
+        val homework = NotificationChannel(
+            HOMEWORK_CHANNEL_ID,
+            context.getString(R.string.channel_homework_name),
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = context.getString(R.string.channel_homework_description)
+            enableVibration(true)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+            setShowBadge(true)
+        }
+        manager.createNotificationChannel(homework)
     }
 }

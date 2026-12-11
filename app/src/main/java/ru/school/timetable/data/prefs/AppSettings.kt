@@ -28,6 +28,10 @@ data class AppSettings(
     val ignoreDnd: Boolean = false,
     /** Жёсткий потолок 10 секунд: wakelock не может жить дольше §0. */
     val signalDurationSeconds: Int = 8,
+    /** Ежедневное напоминание о несделанных домашних заданиях. */
+    val homeworkRemindersEnabled: Boolean = true,
+    /** Время напоминания в минутах от полуночи. */
+    val homeworkReminderMinutes: Int = 18 * 60,
 ) {
     /**
      * Один PendingIntent на правило. Ограничение 16 правил не даёт разрастись

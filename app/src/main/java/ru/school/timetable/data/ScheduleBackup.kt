@@ -19,6 +19,7 @@ data class LessonDto(
 data class BackupLessonDto(
     val dayOfWeek: Int,
     val lesson: LessonDto,
+    val profileId: String = "main",
 )
 
 @Serializable
@@ -27,12 +28,14 @@ data class BellTimeDto(
     val number: Int,
     val startMinute: Int,
     val endMinute: Int,
+    val profileId: String = "main",
 )
 
 @Serializable
 data class BackupWeekdayDto(
     val dayOfWeek: Int,
     val isDayOff: Boolean,
+    val profileId: String = "main",
 )
 
 @Serializable
@@ -41,6 +44,7 @@ data class BackupHolidayDto(
     val title: String,
     val startEpochDay: Long,
     val endEpochDay: Long,
+    val profileId: String = "main",
 )
 
 @Serializable
@@ -50,6 +54,7 @@ data class BackupOverrideDto(
     val note: String = "",
     val canceledLessonIds: List<String> = emptyList(),
     val customLessons: List<LessonDto> = emptyList(),
+    val profileId: String = "main",
 )
 
 @Serializable
@@ -57,6 +62,7 @@ data class BackupMetaDto(
     val activeShift: String = "FIRST",
     val alternatingWeeksEnabled: Boolean = false,
     val weekAAnchorEpochDay: Long,
+    val activeProfileId: String = "main",
 )
 
 @Serializable
@@ -66,12 +72,54 @@ data class BackupTemplateDto(
     val isDayOff: Boolean,
     val lessons: List<LessonDto>,
     val createdAtEpochMillis: Long,
+    val profileId: String = "main",
+)
+
+@Serializable
+data class BackupProfileDto(
+    val id: String,
+    val name: String,
+    val colorArgb: Int,
+    val sortOrder: Int = 0,
+)
+
+@Serializable
+data class BackupHomeworkDto(
+    val id: String,
+    val dateEpochDay: Long,
+    val lessonNumber: Int = 0,
+    val subject: String = "",
+    val title: String = "",
+    val dueEpochDay: Long,
+    val done: Boolean = false,
+    val kind: String = "TASK",
+    val profileId: String = "main",
+)
+
+@Serializable
+data class BackupNoteDto(
+    val id: String,
+    val dateEpochDay: Long,
+    val subject: String = "",
+    val text: String = "",
+    val createdAtEpochMillis: Long,
+    val updatedAtEpochMillis: Long,
+    val profileId: String = "main",
+)
+
+@Serializable
+data class BackupTeacherDto(
+    val subject: String,
+    val name: String,
+    val contact: String = "",
+    val room: String = "",
+    val profileId: String = "main",
 )
 
 @Serializable
 data class ScheduleBackup(
-    /** 2 — время звонков вынесено в bellTimes; 1 — старый формат. */
-    val schemaVersion: Int = 2,
+    /** 3 — профили, ДЗ, заметки и преподаватели; 2 — звонки; 1 — старый формат. */
+    val schemaVersion: Int = 3,
     val exportedAtEpochMillis: Long,
     val weekdays: List<BackupWeekdayDto> = emptyList(),
     val lessons: List<BackupLessonDto> = emptyList(),
@@ -80,6 +128,10 @@ data class ScheduleBackup(
     val overrides: List<BackupOverrideDto> = emptyList(),
     val meta: BackupMetaDto,
     val templates: List<BackupTemplateDto> = emptyList(),
+    val profiles: List<BackupProfileDto> = emptyList(),
+    val homework: List<BackupHomeworkDto> = emptyList(),
+    val notes: List<BackupNoteDto> = emptyList(),
+    val teachers: List<BackupTeacherDto> = emptyList(),
 )
 
 object ScheduleCodec {
@@ -93,7 +145,7 @@ object ScheduleCodec {
 
     fun decode(raw: String): ScheduleBackup {
         val value = json.decodeFromString(ScheduleBackup.serializer(), raw)
-        require(value.schemaVersion in 1..2) { "Unsupported backup schema version: ${value.schemaVersion}" }
+        require(value.schemaVersion in 1..3) { "Unsupported backup schema version: ${value.schemaVersion}" }
         require(value.meta.weekAAnchorEpochDay != Long.MIN_VALUE) { "Invalid metadata" }
         require(
             value.bellTimes.all {
@@ -104,6 +156,9 @@ object ScheduleCodec {
                     it.shift in setOf("FIRST", "SECOND")
             },
         ) { "Invalid bell time in backup" }
+        require(value.profiles.all { it.id.isNotBlank() && it.name.isNotBlank() }) {
+            "Invalid profile in backup"
+        }
         return value
     }
 
