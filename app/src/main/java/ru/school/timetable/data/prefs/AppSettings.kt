@@ -64,5 +64,6 @@ data class AppSettings(
         get() = signalDurationSeconds.coerceIn(1, 10)
 
     val signalsFullyDisabled: Boolean
-        get() = signalMode == SignalMode.SILENT && !vibrationEnabled
+        get() = signalMode == SignalMode.SILENT ||
+            (signalMode == SignalMode.VIBRATION_ONLY && !vibrationEnabled)
 }

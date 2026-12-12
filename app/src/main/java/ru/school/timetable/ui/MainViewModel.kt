@@ -442,7 +442,6 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
         try {
             wakeLock.acquire(10_000L)
             container.signalPlayer.play(settings)
-            true
         } finally {
             if (wakeLock.isHeld) wakeLock.release()
         }

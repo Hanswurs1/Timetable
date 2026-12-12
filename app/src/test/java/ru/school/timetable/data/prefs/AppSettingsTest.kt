@@ -68,17 +68,35 @@ class AppSettingsTest {
     }
 
     @Test
-    fun `silent mode with disabled vibration disables all signals`() {
+    fun `silent mode disables all signals regardless of vibration`() {
         assertTrue(
             AppSettings(
                 signalMode = SignalMode.SILENT,
                 vibrationEnabled = false,
             ).signalsFullyDisabled,
         )
-        assertFalse(
+        assertTrue(
             AppSettings(
                 signalMode = SignalMode.SILENT,
                 vibrationEnabled = true,
+            ).signalsFullyDisabled,
+        )
+        assertTrue(
+            AppSettings(
+                signalMode = SignalMode.VIBRATION_ONLY,
+                vibrationEnabled = false,
+            ).signalsFullyDisabled,
+        )
+        assertFalse(
+            AppSettings(
+                signalMode = SignalMode.VIBRATION_ONLY,
+                vibrationEnabled = true,
+            ).signalsFullyDisabled,
+        )
+        assertFalse(
+            AppSettings(
+                signalMode = SignalMode.SOUND_AND_VIBRATION,
+                vibrationEnabled = false,
             ).signalsFullyDisabled,
         )
     }

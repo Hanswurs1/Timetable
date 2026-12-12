@@ -26,25 +26,21 @@ import ru.school.timetable.data.prefs.SignalMode
  */
 class SignalPlayer(private val context: Context) {
 
-    fun willPlay(settings: AppSettings): Boolean {
-        if (!dndAllows(settings)) return false
-        val sound = settings.signalMode != SignalMode.SILENT
-        val vibration = settings.vibrationEnabled &&
-            settings.signalMode != SignalMode.SILENT
-        return sound || vibration
+    fun willPlay(settings: AppSettings): Boolean = willPlay(settings, dndAllows(settings))
+
+    suspend fun play(settings: AppSettings): Boolean = withContext(Dispatchers.IO) {
+        if (!dndAllows(settings)) return@withContext false
+        val sound = settings.signalMode == SignalMode.SOUND_AND_VIBRATION
+        val vibration = settings.vibrationEnabled && settings.signalMode != SignalMode.SILENT
+        if (!sound && !vibration) return@withContext false
+        playInternal(settings, sound = sound, vibration = vibration)
     }
 
-    suspend fun play(settings: AppSettings) = withContext(Dispatchers.IO) {
-        if (!dndAllows(settings)) return@withContext
-        if (settings.signalMode == SignalMode.SILENT) return@withContext
-        if (settings.signalMode == SignalMode.VIBRATION_ONLY ||
-            settings.signalMode == SignalMode.SOUND_AND_VIBRATION
-        ) {
-            playInternal(settings)
-        }
-    }
-
-    private suspend fun playInternal(settings: AppSettings) {
+    private suspend fun playInternal(
+        settings: AppSettings,
+        sound: Boolean,
+        vibration: Boolean,
+    ): Boolean {
         val durationMs = settings.effectiveSignalDurationSeconds * 1000L
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
@@ -60,12 +56,13 @@ class SignalPlayer(private val context: Context) {
 
         var player: MediaPlayer? = null
         val vibrator = vibrator()
+        var played = false
         try {
-            if (settings.signalMode != SignalMode.VIBRATION_ONLY && focusGranted) {
+            if (sound && focusGranted) {
                 player = runCatching { createPlayer(settings, audioAttributes) }.getOrNull()
                 player?.start()
             }
-            if (settings.vibrationEnabled) {
+            if (vibration) {
                 vibrator?.vibrate(
                     VibrationEffect.createWaveform(
                         longArrayOf(0, 350, 180, 500, 180, 650),
@@ -73,6 +70,7 @@ class SignalPlayer(private val context: Context) {
                     ),
                 )
             }
+            played = player != null || (vibration && vibrator != null)
 
             if (settings.rampVolume && player != null) {
                 player.setVolume(0.15f, 0.15f)
@@ -94,6 +92,7 @@ class SignalPlayer(private val context: Context) {
             vibrator?.cancel()
             audioManager.abandonAudioFocusRequest(focusRequest)
         }
+        return played
     }
 
     private fun createPlayer(
@@ -138,5 +137,14 @@ class SignalPlayer(private val context: Context) {
         // Без policy access приложение не имеет права обходить DND — не врём
         // пользователю и не пытаемся играть вслепую.
         return manager.isNotificationPolicyAccessGranted
+    }
+
+    companion object {
+        fun willPlay(settings: AppSettings, dndAllowed: Boolean): Boolean {
+            if (!dndAllowed) return false
+            val sound = settings.signalMode == SignalMode.SOUND_AND_VIBRATION
+            val vibration = settings.vibrationEnabled && settings.signalMode != SignalMode.SILENT
+            return sound || vibration
+        }
     }
 }
