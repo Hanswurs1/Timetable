@@ -5,6 +5,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import ru.school.timetable.MainActivity
 import ru.school.timetable.core.SnapshotRepository
 import ru.school.timetable.domain.model.ActiveWindow
@@ -40,6 +42,8 @@ class AlarmScheduler(
 ) {
     private val alarmManager: AlarmManager =
         context.getSystemService(AlarmManager::class.java)
+
+    private val scheduleMutex = Mutex()
 
     fun canScheduleExactAlarms(): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -90,7 +94,7 @@ class AlarmScheduler(
     suspend fun scheduleAll(
         now: Instant = Instant.now(),
         immediateIfActive: Boolean = false,
-    ): AlarmPlan {
+    ): AlarmPlan = scheduleMutex.withLock {
         val plan = buildPlan(now, snapshotRepository.load())
         cancelBoundary()
         cancelFallback()
