@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import ru.school.timetable.MainActivity
 import ru.school.timetable.R
 import ru.school.timetable.TimetableApp
+import ru.school.timetable.data.prefs.localized
 import ru.school.timetable.domain.model.Homework
 import ru.school.timetable.notifications.NotificationChannels
 import java.time.LocalDate
@@ -62,11 +63,12 @@ class HomeworkReminderReceiver : BroadcastReceiver() {
         }
         val dueToday = items.count { it.dueDate == today }
         val dueTomorrow = items.count { it.dueDate.isAfter(today) }
+        val localized = context.localized()
         val details = items
             .sortedBy { it.dueDate }
             .take(6)
             .joinToString("\n") { item ->
-                context.getString(R.string.homework_notification_line, item.subject, item.title)
+                localized.getString(R.string.homework_notification_line, item.subject, item.title)
             }
         val contentIntent = PendingIntent.getActivity(
             context,
@@ -78,9 +80,9 @@ class HomeworkReminderReceiver : BroadcastReceiver() {
         )
         val notification = Notification.Builder(context, NotificationChannels.HOMEWORK_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.homework_notification_title))
+            .setContentTitle(localized.getString(R.string.homework_notification_title))
             .setContentText(
-                context.getString(R.string.homework_notification_text, dueToday, dueTomorrow),
+                localized.getString(R.string.homework_notification_text, dueToday, dueTomorrow),
             )
             .setStyle(Notification.BigTextStyle().bigText(details))
             .setContentIntent(contentIntent)

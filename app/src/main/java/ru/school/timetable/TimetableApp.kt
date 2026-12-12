@@ -11,6 +11,7 @@ import ru.school.timetable.alarm.HomeworkReminderScheduler
 import ru.school.timetable.core.SnapshotRepository
 import ru.school.timetable.data.TimetableRepository
 import ru.school.timetable.data.local.TimetableDatabase
+import ru.school.timetable.data.prefs.AppLocale
 import ru.school.timetable.data.prefs.SettingsRepository
 import ru.school.timetable.notifications.LiveNotificationFactory
 import ru.school.timetable.notifications.NotificationChannels
@@ -52,6 +53,7 @@ class TimetableApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppLocale.applyDefault(this)
         container = AppContainer(this)
         NotificationChannels.ensure(this)
         // Планирование здесь намеренно НЕ выполняется. Процесс может стартовать

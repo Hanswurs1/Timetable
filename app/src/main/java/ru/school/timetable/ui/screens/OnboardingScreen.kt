@@ -41,9 +41,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.school.timetable.R
 import ru.school.timetable.ui.MainViewModel
 import ru.school.timetable.ui.components.BulletText
+import ru.school.timetable.ui.components.LanguageChoices
 import ru.school.timetable.ui.components.PermissionCard
 import ru.school.timetable.ui.components.SectionCard
 import ru.school.timetable.ui.components.TimeButton
@@ -57,6 +59,7 @@ import ru.school.timetable.ui.components.rememberSystemState
 @Composable
 fun OnboardingScreen(viewModel: MainViewModel) {
     val context = LocalContext.current
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     var firstLessonMinute by rememberSaveable { mutableIntStateOf(8 * 60) }
     var lessonDuration by rememberSaveable { mutableIntStateOf(45) }
     var breakDuration by rememberSaveable { mutableIntStateOf(10) }
@@ -110,6 +113,13 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            SectionCard(title = stringResource(R.string.language_title)) {
+                LanguageChoices(
+                    selected = settings.language,
+                    onSelect = viewModel::updateLanguage,
+                )
+            }
 
             SectionCard(title = stringResource(R.string.onboarding_how_title)) {
                 BulletText(stringResource(R.string.onboarding_point_1))

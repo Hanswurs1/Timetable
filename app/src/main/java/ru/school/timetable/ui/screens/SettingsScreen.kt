@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+)
 
 package ru.school.timetable.ui.screens
 
@@ -13,9 +16,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,12 +31,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,11 +51,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,6 +74,7 @@ import ru.school.timetable.domain.model.Shift
 import ru.school.timetable.ui.MainViewModel
 import ru.school.timetable.ui.components.AccentDot
 import ru.school.timetable.ui.components.LabeledSwitch
+import ru.school.timetable.ui.components.LanguageChoices
 import ru.school.timetable.ui.components.SectionCard
 import ru.school.timetable.ui.components.StateCheck
 import ru.school.timetable.ui.components.batteryOptimizationIgnored
@@ -155,6 +167,14 @@ fun SettingsScreen(
     ) {
         SectionCard(title = stringResource(R.string.settings_appearance)) {
             Text(
+                text = stringResource(R.string.language_title),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            LanguageChoices(
+                selected = settings.language,
+                onSelect = viewModel::updateLanguage,
+            )
+            Text(
                 text = stringResource(R.string.settings_theme),
                 style = MaterialTheme.typography.bodyLarge,
             )
@@ -186,29 +206,36 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodyLarge,
             )
             Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 AccentChoice.values().forEach { accent ->
-                    Box(
+                    Column(
                         modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable { viewModel.updateAccent(accent) }
-                            .padding(2.dp),
+                            .padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        AccentDot(
-                            color = accentPreview(accent),
-                            selected = settings.accent == accent,
-                        )
-                    }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                AccentChoice.values().forEach { accent ->
-                    TextButton(onClick = { viewModel.updateAccent(accent) }) {
+                        Box(
+                            modifier = Modifier.height(42.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AccentDot(
+                                color = accentPreview(accent),
+                                selected = settings.accent == accent,
+                            )
+                        }
                         Text(
                             text = stringResource(accentLabel(accent)),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                letterSpacing = 0.sp,
+                            ),
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            modifier = Modifier.padding(top = 2.dp),
                         )
                     }
                 }
@@ -351,7 +378,10 @@ fun SettingsScreen(
                     text = stringResource(R.string.settings_homework_reminder_time),
                     style = MaterialTheme.typography.bodyLarge,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     listOf(16, 17, 18, 19, 20).forEach { hour ->
                         FilterChip(
                             selected = settings.homeworkReminderMinutes == hour * 60,
@@ -370,24 +400,36 @@ fun SettingsScreen(
                 text = stringResource(R.string.settings_signal_mode),
                 style = MaterialTheme.typography.bodyLarge,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SignalMode.values().forEach { mode ->
-                    FilterChip(
-                        selected = settings.signalMode == mode,
-                        onClick = { viewModel.updateSignalMode(mode) },
-                        label = {
-                            Text(
-                                when (mode) {
-                                    SignalMode.SOUND_AND_VIBRATION ->
-                                        stringResource(R.string.signal_mode_full)
-                                    SignalMode.VIBRATION_ONLY ->
-                                        stringResource(R.string.signal_mode_vibration)
-                                    SignalMode.SILENT ->
-                                        stringResource(R.string.signal_mode_silent)
-                                },
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = settings.signalMode == mode,
+                                onClick = { viewModel.updateSignalMode(mode) },
+                                role = Role.RadioButton,
                             )
-                        },
-                    )
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = settings.signalMode == mode,
+                            onClick = null,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = when (mode) {
+                                SignalMode.SOUND_AND_VIBRATION ->
+                                    stringResource(R.string.signal_mode_full)
+                                SignalMode.VIBRATION_ONLY ->
+                                    stringResource(R.string.signal_mode_vibration)
+                                SignalMode.SILENT ->
+                                    stringResource(R.string.signal_mode_silent)
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
                 }
             }
 

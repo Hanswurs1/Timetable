@@ -26,6 +26,7 @@ class SettingsRepository(private val context: Context) {
 
     private object Keys {
         val onboarding = booleanPreferencesKey("onboarding_completed")
+        val language = stringPreferencesKey("app_language")
         val theme = stringPreferencesKey("theme_mode")
         val amoled = booleanPreferencesKey("amoled")
         val accent = stringPreferencesKey("accent")
@@ -55,6 +56,11 @@ class SettingsRepository(private val context: Context) {
     suspend fun snapshot(): AppSettings = settings.first()
 
     suspend fun setOnboardingCompleted(value: Boolean) = edit(Keys.onboarding, value)
+
+    suspend fun setLanguage(value: AppLanguage) {
+        edit(Keys.language, value.name)
+        AppLocale.persist(context, value)
+    }
 
     suspend fun setThemeMode(value: ThemeMode) = edit(Keys.theme, value.name)
 
@@ -118,6 +124,7 @@ class SettingsRepository(private val context: Context) {
 
         return AppSettings(
             onboardingCompleted = prefs[Keys.onboarding] ?: false,
+            language = enumValue(prefs[Keys.language], AppLanguage.SYSTEM),
             themeMode = enumValue(prefs[Keys.theme], ThemeMode.SYSTEM),
             amoledBlack = prefs[Keys.amoled] ?: false,
             accent = enumValue(prefs[Keys.accent], AccentChoice.BLUE),

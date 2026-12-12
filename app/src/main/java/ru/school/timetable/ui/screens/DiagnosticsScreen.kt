@@ -315,7 +315,11 @@ fun DiagnosticsScreen(
                                 SignalKind.BREAK_END -> stringResource(R.string.signal_break_end)
                             }
                             DiagnosticLine(
-                                label = "$kind · ${planned.rule.offsetMinutes} мин",
+                                label = stringResource(
+                                    R.string.diagnostics_signal_label,
+                                    kind,
+                                    planned.rule.offsetMinutes,
+                                ),
                                 value = formatDateTime(planned.occurrence.time),
                             )
                         }

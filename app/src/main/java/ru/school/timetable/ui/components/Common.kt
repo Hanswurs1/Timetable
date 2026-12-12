@@ -287,7 +287,7 @@ fun WheelTimePicker(
             values = (0..23).toList(),
             selected = hour.coerceIn(0, 23),
             onChange = onHourChange,
-            unit = "ч",
+            unit = stringResource(R.string.unit_hours_short),
         )
         Text(
             text = ":",
@@ -298,7 +298,7 @@ fun WheelTimePicker(
             values = minutes,
             selected = (minute - minute % step).coerceIn(minutes.first(), minutes.last()),
             onChange = onMinuteChange,
-            unit = "мин",
+            unit = stringResource(R.string.unit_minutes_short),
             formatter = { String.format(Locale.ROOT, "%02d", it) },
         )
     }

@@ -11,6 +11,7 @@ enum class SignalMode { SOUND_AND_VIBRATION, VIBRATION_ONLY, SILENT }
 
 data class AppSettings(
     val onboardingCompleted: Boolean = false,
+    val language: AppLanguage = AppLanguage.SYSTEM,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val amoledBlack: Boolean = false,
     val accent: AccentChoice = AccentChoice.BLUE,

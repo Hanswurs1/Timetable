@@ -19,6 +19,8 @@ import ru.school.timetable.core.AppSnapshot
 import ru.school.timetable.data.DayTemplate
 import ru.school.timetable.data.ProfileTimetable
 import ru.school.timetable.data.prefs.AccentChoice
+import ru.school.timetable.data.prefs.AppLanguage
+import ru.school.timetable.data.prefs.AppLocale
 import ru.school.timetable.data.prefs.AppSettings
 import ru.school.timetable.data.prefs.SignalMode
 import ru.school.timetable.data.prefs.ThemeMode
@@ -60,7 +62,9 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
     val settings: StateFlow<AppSettings> = settingsRepository.settings.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
-        initialValue = AppSettings(),
+        // Язык читается синхронно, чтобы не мигнуть системным языком до первого
+        // emission из DataStore и не вызвать лишний recreate Activity.
+        initialValue = AppSettings(language = AppLocale.read(app)),
     )
 
     val timetable: StateFlow<Timetable?> = timetableRepository.timetable.stateIn(
@@ -318,6 +322,10 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
             val current = timetableRepository.snapshot().weekAStartMonday
             timetableRepository.setAlternatingWeeks(enabled, current)
         }
+    }
+
+    fun updateLanguage(value: AppLanguage) = viewModelScope.launch {
+        settingsRepository.setLanguage(value)
     }
 
     fun updateThemeMode(value: ThemeMode) = viewModelScope.launch {

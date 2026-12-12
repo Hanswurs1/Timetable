@@ -4,6 +4,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import ru.school.timetable.R
+import ru.school.timetable.data.prefs.localized
 
 object NotificationChannels {
     const val HOMEWORK_CHANNEL_ID = "homework_reminders_v1"
@@ -15,12 +16,13 @@ object NotificationChannels {
      */
     fun ensure(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val localized = context.localized()
         val channel = NotificationChannel(
             NotificationContract.LIVE_CHANNEL_ID,
-            context.getString(R.string.channel_live_name),
+            localized.getString(R.string.channel_live_name),
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = context.getString(R.string.channel_live_description)
+            description = localized.getString(R.string.channel_live_description)
             setSound(null, null)
             enableVibration(false)
             enableLights(false)
@@ -32,10 +34,10 @@ object NotificationChannels {
 
         val homework = NotificationChannel(
             HOMEWORK_CHANNEL_ID,
-            context.getString(R.string.channel_homework_name),
+            localized.getString(R.string.channel_homework_name),
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
-            description = context.getString(R.string.channel_homework_description)
+            description = localized.getString(R.string.channel_homework_description)
             enableVibration(true)
             lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
             setShowBadge(true)
