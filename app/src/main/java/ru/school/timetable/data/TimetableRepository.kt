@@ -159,33 +159,35 @@ class TimetableRepository(
     }.distinctUntilChanged()
 
     suspend fun ensureInitialized() = withContext(ioDispatcher) {
-        var profileList = dao.getProfiles()
-        if (profileList.isEmpty()) {
-            dao.upsertProfile(
-                ScheduleProfileEntity(
-                    id = DEFAULT_PROFILE_ID,
-                    name = DEFAULT_PROFILE_NAME,
-                    colorArgb = DEFAULT_PROFILE_COLOR,
-                    sortOrder = 0,
-                ),
-            )
-            profileList = dao.getProfiles()
-        }
-        val meta = dao.getMeta() ?: defaultMeta().also { dao.upsertMeta(it) }
-        val profileId = meta.activeProfileId.takeIf { id ->
-            profileList.any { it.id == id }
-        } ?: profileList.first().id
-        if (profileId != meta.activeProfileId) {
-            dao.upsertMeta(meta.copy(activeProfileId = profileId))
-        }
-        if (dao.getWeekdays(profileId).isEmpty()) {
-            dao.upsertWeekdays(defaultWeekdays(profileId))
-            if (dao.getLessons(profileId).isEmpty()) {
-                dao.upsertLessons(buildDefaultLessons(profileId))
+        db.withTransaction {
+            var profileList = dao.getProfiles()
+            if (profileList.isEmpty()) {
+                dao.upsertProfile(
+                    ScheduleProfileEntity(
+                        id = DEFAULT_PROFILE_ID,
+                        name = DEFAULT_PROFILE_NAME,
+                        colorArgb = DEFAULT_PROFILE_COLOR,
+                        sortOrder = 0,
+                    ),
+                )
+                profileList = dao.getProfiles()
             }
-        }
-        if (dao.getBellTimes(profileId).isEmpty()) {
-            dao.upsertBellTimes(defaultBellTimes(profileId, Shift.FIRST))
+            val meta = dao.getMeta() ?: defaultMeta().also { dao.upsertMeta(it) }
+            val profileId = meta.activeProfileId.takeIf { id ->
+                profileList.any { it.id == id }
+            } ?: profileList.first().id
+            if (profileId != meta.activeProfileId) {
+                dao.upsertMeta(meta.copy(activeProfileId = profileId))
+            }
+            if (dao.getWeekdays(profileId).isEmpty()) {
+                dao.upsertWeekdays(defaultWeekdays(profileId))
+                if (dao.getLessons(profileId).isEmpty()) {
+                    dao.upsertLessons(buildDefaultLessons(profileId))
+                }
+            }
+            if (dao.getBellTimes(profileId).isEmpty()) {
+                dao.upsertBellTimes(defaultBellTimes(profileId, Shift.FIRST))
+            }
         }
     }
 
