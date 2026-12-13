@@ -29,6 +29,7 @@ import ru.school.timetable.domain.model.DaySchedule
 import ru.school.timetable.domain.model.HolidayRange
 import ru.school.timetable.domain.model.Homework
 import ru.school.timetable.domain.model.HomeworkKind
+import ru.school.timetable.domain.model.ImportLesson
 import ru.school.timetable.domain.model.Lesson
 import ru.school.timetable.domain.model.LessonNote
 import ru.school.timetable.domain.model.ScheduleProfile
@@ -278,6 +279,67 @@ class TimetableRepository(
         }
     }
 
+    /**
+     * Пакетный импорт из текста. Заменяет уроки активной смены в указанных днях
+     * и обновляет звонки для использованных номеров. Вся запись атомарна:
+     * при ошибке расписание остаётся прежним.
+     */
+    suspend fun importLessons(lessonsByDay: Map<DayOfWeek, List<ImportLesson>>): Int =
+        withContext(ioDispatcher) {
+            val entries = lessonsByDay.filterValues { it.isNotEmpty() }
+            require(entries.isNotEmpty()) { "Nothing to import" }
+            entries.values.flatten().forEach { lesson ->
+                require(lesson.number in 1..20) { "Invalid lesson number" }
+                require(lesson.title.isNotBlank()) { "Lesson title is blank" }
+                require(
+                    lesson.startMinute in 0..1439 &&
+                        lesson.endMinute in 1..1440 &&
+                        lesson.endMinute > lesson.startMinute,
+                ) { "Invalid lesson time" }
+            }
+
+            val profileId = activeProfileId()
+            val shiftName = dao.getMeta()?.activeShift
+                ?.let { runCatching { Shift.valueOf(it) }.getOrNull() }
+                ?.name
+                ?: Shift.FIRST.name
+            db.withTransaction {
+                val newLessons = mutableListOf<LessonEntity>()
+                val newBells = LinkedHashMap<Int, BellTimeEntity>()
+                val newWeekdays = mutableListOf<WeekdayEntity>()
+                entries.forEach { (day, lessons) ->
+                    require(lessons.map { it.number }.distinct().size == lessons.size) {
+                        "Duplicate lesson numbers in $day"
+                    }
+                    dao.deleteLessonsForDayAndShift(profileId, day.value, shiftName)
+                    newWeekdays += WeekdayEntity(profileId, day.value, isDayOff = false)
+                    lessons.forEach { lesson ->
+                        newBells[lesson.number] = BellTimeEntity(
+                            profileId = profileId,
+                            shift = shiftName,
+                            number = lesson.number,
+                            startMinute = lesson.startMinute,
+                            endMinute = lesson.endMinute,
+                        )
+                        newLessons += Lesson(
+                            id = UUID.randomUUID().toString(),
+                            number = lesson.number,
+                            title = lesson.title.trim(),
+                            startMinute = lesson.startMinute,
+                            endMinute = lesson.endMinute,
+                            shift = Shift.valueOf(shiftName),
+                            parity = WeekParity.EVERY,
+                        ).toEntity(profileId, day)
+                    }
+                }
+                // Один вызов на таблицу: меньше round-trip'ов внутри транзакции.
+                dao.upsertWeekdays(newWeekdays)
+                dao.upsertBellTimes(newBells.values.toList())
+                dao.upsertLessons(newLessons)
+            }
+            entries.values.sumOf { it.size }
+        }
+
     suspend fun deleteLesson(lessonId: String) = withContext(ioDispatcher) {
         dao.deleteLesson(lessonId)
     }
@@ -455,10 +517,20 @@ class TimetableRepository(
         dao.deleteOverride(activeProfileId(), date.toEpochDay())
     }
 
-    suspend fun markDateOff(date: LocalDate, note: String = "") = withContext(ioDispatcher) {
+    /**
+     * profileId приходит из действия в уведомлении: пользователь мог успеть
+     * переключить активное расписание, и действие не должно молча изменить
+     * чужой профиль. Неизвестный (удалённый) профиль — no-op.
+     */
+    suspend fun markDateOff(
+        date: LocalDate,
+        note: String = "",
+        profileId: String? = null,
+    ) = withContext(ioDispatcher) {
+        val pid = resolveProfileId(profileId) ?: return@withContext
         dao.upsertOverride(
             DateOverrideEntity(
-                profileId = activeProfileId(),
+                profileId = pid,
                 dateEpochDay = date.toEpochDay(),
                 kind = DateOverrideKind.DAY_OFF.name,
                 note = note,
@@ -468,9 +540,13 @@ class TimetableRepository(
         )
     }
 
-    suspend fun cancelLessonOnDate(date: LocalDate, lessonId: String) = withContext(ioDispatcher) {
-        val profileId = activeProfileId()
-        val existing = dao.getOverrides(profileId).firstOrNull { it.dateEpochDay == date.toEpochDay() }
+    suspend fun cancelLessonOnDate(
+        date: LocalDate,
+        lessonId: String,
+        profileId: String? = null,
+    ) = withContext(ioDispatcher) {
+        val pid = resolveProfileId(profileId) ?: return@withContext
+        val existing = dao.getOverrides(pid).firstOrNull { it.dateEpochDay == date.toEpochDay() }
         if (existing?.kind == DateOverrideKind.DAY_OFF.name) return@withContext
         if (existing?.kind == DateOverrideKind.CUSTOM_DAY.name) {
             dao.upsertOverride(existing.copy(canceledLessonIds = existing.canceledLessonIds.appendCsv(lessonId)))
@@ -479,7 +555,7 @@ class TimetableRepository(
             dao.upsertOverride(
                 existing?.copy(kind = DateOverrideKind.CANCEL_LESSONS.name, canceledLessonIds = canceled)
                     ?: DateOverrideEntity(
-                        profileId = profileId,
+                        profileId = pid,
                         dateEpochDay = date.toEpochDay(),
                         kind = DateOverrideKind.CANCEL_LESSONS.name,
                         note = "",
@@ -977,6 +1053,11 @@ class TimetableRepository(
         } else {
             dao.getProfiles().firstOrNull()?.id ?: DEFAULT_PROFILE_ID
         }
+    }
+
+    private suspend fun resolveProfileId(requested: String?): String? {
+        if (requested.isNullOrBlank()) return activeProfileId()
+        return requested.takeIf { id -> dao.getProfiles().any { it.id == id } }
     }
 
     private fun defaultWeekdays(profileId: String): List<WeekdayEntity> = DayOfWeek.values().map { day ->

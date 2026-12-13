@@ -1,5 +1,6 @@
 package ru.school.timetable.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -42,6 +43,7 @@ import ru.school.timetable.ui.screens.EditorScreen
 import ru.school.timetable.ui.screens.ExceptionsScreen
 import ru.school.timetable.ui.screens.HomeScreen
 import ru.school.timetable.ui.screens.HomeworkScreen
+import ru.school.timetable.ui.screens.ImportScreen
 import ru.school.timetable.ui.screens.NotesScreen
 import ru.school.timetable.ui.screens.OnboardingScreen
 import ru.school.timetable.ui.screens.SettingsScreen
@@ -57,6 +59,7 @@ private enum class Destination {
     NOTES,
     TEACHERS,
     ANALYTICS,
+    IMPORT,
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,12 +102,20 @@ fun AppRoot(viewModel: MainViewModel) {
         Destination.NOTES -> stringResource(R.string.notes_title)
         Destination.TEACHERS -> stringResource(R.string.teachers_title)
         Destination.ANALYTICS -> stringResource(R.string.analytics_title)
+        Destination.IMPORT -> stringResource(R.string.import_title)
     }
     val isSecondary = destination == Destination.EXCEPTIONS ||
         destination == Destination.DIAGNOSTICS ||
         destination == Destination.NOTES ||
         destination == Destination.TEACHERS ||
-        destination == Destination.ANALYTICS
+        destination == Destination.ANALYTICS ||
+        destination == Destination.IMPORT
+
+    // Системная «Назад» на вложенных экранах возвращает в настройки. На
+    // основных вкладках обработчик выключен, чтобы работало штатное закрытие.
+    BackHandler(enabled = isSecondary) {
+        destinationName = Destination.SETTINGS.name
+    }
 
     Scaffold(
         topBar = {
@@ -148,7 +159,8 @@ fun AppRoot(viewModel: MainViewModel) {
                         destination == Destination.DIAGNOSTICS ||
                         destination == Destination.NOTES ||
                         destination == Destination.TEACHERS ||
-                        destination == Destination.ANALYTICS,
+                        destination == Destination.ANALYTICS ||
+                        destination == Destination.IMPORT,
                     onClick = { destinationName = Destination.SETTINGS.name },
                     icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                     label = { Text(stringResource(R.string.nav_settings)) },
@@ -189,6 +201,7 @@ fun AppRoot(viewModel: MainViewModel) {
                     onOpenNotes = { destinationName = Destination.NOTES.name },
                     onOpenTeachers = { destinationName = Destination.TEACHERS.name },
                     onOpenAnalytics = { destinationName = Destination.ANALYTICS.name },
+                    onOpenImport = { destinationName = Destination.IMPORT.name },
                 )
 
                 Destination.EXCEPTIONS -> ExceptionsScreen(
@@ -212,6 +225,11 @@ fun AppRoot(viewModel: MainViewModel) {
                 )
 
                 Destination.ANALYTICS -> AnalyticsScreen(viewModel = viewModel)
+
+                Destination.IMPORT -> ImportScreen(
+                    viewModel = viewModel,
+                    showMessage = showMessage,
+                )
             }
         }
     }

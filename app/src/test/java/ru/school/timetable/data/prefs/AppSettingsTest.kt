@@ -61,6 +61,16 @@ class AppSettingsTest {
     }
 
     @Test
+    fun `timer preview defaults to one hour and treats zero as always`() {
+        val settings = AppSettings()
+        assertEquals(60, settings.timerPreviewMinutes)
+        assertFalse(settings.timerPreviewAlways)
+        assertEquals(60, settings.timerPreviewThresholdMinutes)
+        assertTrue(settings.copy(timerPreviewMinutes = 0).timerPreviewAlways)
+        assertEquals(0, AppSettings(timerPreviewMinutes = 0).timerPreviewThresholdMinutes)
+    }
+
+    @Test
     fun `signal duration is hard capped at ten seconds`() {
         assertEquals(1, AppSettings(signalDurationSeconds = -10).effectiveSignalDurationSeconds)
         assertEquals(10, AppSettings(signalDurationSeconds = 99).effectiveSignalDurationSeconds)

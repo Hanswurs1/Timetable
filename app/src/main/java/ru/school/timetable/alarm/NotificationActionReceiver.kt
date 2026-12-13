@@ -10,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import ru.school.timetable.TimetableApp
+import ru.school.timetable.core.AppLog
 import ru.school.timetable.notifications.NotificationContract
 import ru.school.timetable.service.TimetableService
 import java.time.Instant
@@ -28,7 +29,10 @@ class NotificationActionReceiver : BroadcastReceiver() {
             NotificationContract.ACTION_MARK_DAY_OFF -> handle(context) { app ->
                 val epochDay = intent.getLongExtra(NotificationContract.EXTRA_EPOCH_DAY, Long.MIN_VALUE)
                 if (epochDay == Long.MIN_VALUE) return@handle false
-                app.container.timetableRepository.markDateOff(LocalDate.ofEpochDay(epochDay))
+                app.container.timetableRepository.markDateOff(
+                    date = LocalDate.ofEpochDay(epochDay),
+                    profileId = intent.getStringExtra(NotificationContract.EXTRA_PROFILE_ID),
+                )
                 true
             }
 
@@ -37,8 +41,9 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 val lessonId = intent.getStringExtra(NotificationContract.EXTRA_LESSON_ID)
                 if (epochDay == Long.MIN_VALUE || lessonId.isNullOrBlank()) return@handle false
                 app.container.timetableRepository.cancelLessonOnDate(
-                    LocalDate.ofEpochDay(epochDay),
-                    lessonId,
+                    date = LocalDate.ofEpochDay(epochDay),
+                    lessonId = lessonId,
+                    profileId = intent.getStringExtra(NotificationContract.EXTRA_PROFILE_ID),
                 )
                 true
             }
@@ -78,12 +83,18 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     }
                     app.container.notificationPublisher.cancelLive()
                 }
-            } catch (_: Throwable) {
-                // The notification action is best-effort; schedule remains valid.
+            } catch (error: Throwable) {
+                // Действие из уведомления best-effort: не роняем процесс, но
+                // оставляем след в logcat для диагностики.
+                AppLog.w(TAG, "Notification action failed", error)
             } finally {
                 pendingResult.finish()
                 scope.cancel()
             }
         }
+    }
+
+    private companion object {
+        const val TAG = "NotificationAction"
     }
 }

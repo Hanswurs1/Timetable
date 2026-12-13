@@ -10,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import ru.school.timetable.TimetableApp
+import ru.school.timetable.core.AppLog
 import ru.school.timetable.service.TimetableService
 
 /**
@@ -65,12 +66,18 @@ class AlarmReceiver : BroadcastReceiver() {
         scope.launch {
             try {
                 app.container.alarmScheduler.scheduleAll(immediateIfActive = false)
-            } catch (_: Throwable) {
-                // Nothing else we can do in a receiver.
+            } catch (error: Throwable) {
+                // В receiver'е больше нечего сделать: следующий alarm или
+                // запуск приложения повторит планирование.
+                AppLog.w(TAG, "Alarm reschedule failed", error)
             } finally {
                 pendingResult.finish()
                 scope.cancel()
             }
         }
+    }
+
+    private companion object {
+        const val TAG = "AlarmReceiver"
     }
 }

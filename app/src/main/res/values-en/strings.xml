@@ -75,6 +75,9 @@
     <string name="home_reason_empty">No lessons are configured for this day.</string>
     <string name="home_day_summary">%1$s · lessons: %2$d</string>
     <string name="home_no_countdown">No lessons today</string>
+    <string name="home_placeholder_after_school">Lessons are over for today — relax</string>
+    <string name="home_placeholder_before_school">First bell at %1$s</string>
+    <string name="home_placeholder_rest">No lessons today — relax</string>
     <string name="home_next_lesson">Next lesson: %1$d, %2$s</string>
     <string name="home_first_lesson">First lesson: %1$s</string>
     <string name="home_next_school_title">Next school day</string>
@@ -200,6 +203,12 @@
     <string name="settings_alternating_weeks_desc">Lessons marked A or B are shown only during the matching week.</string>
     <string name="settings_window_padding">Service window: %1$d min · margin %2$d min</string>
     <string name="settings_window_padding_desc">The service starts early so warning sounds can fire. The final margin includes the largest signal offset.</string>
+    <string name="settings_timer_preview">Show the countdown in advance</string>
+    <string name="settings_timer_preview_desc">The large countdown to the first lesson appears only within the selected time before it starts. “Always” keeps it visible all the time.</string>
+    <string name="timer_preview_30">30 min</string>
+    <string name="timer_preview_60">1 h</string>
+    <string name="timer_preview_120">2 h</string>
+    <string name="timer_preview_always">Always</string>
     <string name="settings_signals">Sound warnings</string>
     <string name="settings_signal_mode">Mode</string>
     <string name="signal_mode_full">Sound and vibration</string>
@@ -435,6 +444,24 @@
     <string name="message_calendar_exported">Events added: %1$d</string>
     <string name="message_calendar_failed">Could not write to the calendar</string>
     <string name="message_calendar_denied">Calendar access was not granted</string>
+
+    <string name="settings_import_text">Import schedule from text</string>
+    <string name="import_title">Import from text</string>
+    <string name="import_hint">Paste lines like “1. Math 8:00–8:45”. A day can be set with a heading such as “Monday”. Lines without a heading go to the selected day.</string>
+    <string name="import_text_label">Schedule text</string>
+    <string name="import_day">Day without a heading</string>
+    <string name="import_preview_title">Preview</string>
+    <string name="import_preview_empty">No lessons found yet.</string>
+    <string name="import_preview_day_line">%1$s · #%2$d · %3$s</string>
+    <string name="import_issue_line">Line %1$d: %2$s</string>
+    <string name="import_issue_unparsed">could not parse the line</string>
+    <string name="import_issue_time">invalid time</string>
+    <string name="import_issue_duplicate">duplicate lesson number</string>
+    <string name="import_issue_title">lesson title is empty</string>
+    <string name="import_replace_warning">Active-shift lessons for these days will be replaced. Bell times will be updated and shared by every day in the shift.</string>
+    <string name="import_save">Import</string>
+    <string name="import_saved">Lessons imported: %1$d</string>
+    <string name="import_nothing">No lessons were found in the text</string>
 
     <string name="editor_selected_count">Selected: %1$d</string>
     <string name="editor_selection_hint">Tap a lesson to select. Swipe right to delete, double-tap to swap.</string>

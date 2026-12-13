@@ -18,6 +18,7 @@ import kotlinx.coroutines.sync.withLock
 import ru.school.timetable.AppContainer
 import ru.school.timetable.TimetableApp
 import ru.school.timetable.alarm.AlarmContract
+import ru.school.timetable.core.AppLog
 import ru.school.timetable.data.prefs.AppSettings
 import ru.school.timetable.domain.model.SignalKind
 import ru.school.timetable.notifications.NotificationContract
@@ -115,11 +116,13 @@ class TimetableService : Service() {
             if (action == ACTION_SIGNAL && configuredSignal) {
                 // Ошибка MediaPlayer не должна убивать живое уведомление.
                 runCatching { playSignal(snapshot.settings) }
+                    .onFailure { AppLog.w(TAG, "Signal playback failed", it) }
             }
-        } catch (_: Throwable) {
+        } catch (error: Throwable) {
             // Не оставляем «вечный» FGS и висящее уведомление при повреждённых
             // данных или отзыве разрешения. Следующая точная граница повторит
             // попытку.
+            AppLog.w(TAG, "Service refresh failed", error)
             stopLiveAndSelf()
         }
     }
@@ -196,6 +199,7 @@ class TimetableService : Service() {
         const val ACTION_SIGNAL = "ru.school.timetable.service.SIGNAL"
         const val ACTION_STOP = "ru.school.timetable.service.STOP"
         private const val MAX_SIGNAL_WAKE_LOCK_MS = 10_000L
+        private const val TAG = "TimetableService"
 
         fun intent(context: Context, action: String): Intent =
             Intent(context, TimetableService::class.java).setAction(action)

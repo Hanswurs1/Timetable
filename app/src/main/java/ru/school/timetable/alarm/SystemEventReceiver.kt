@@ -9,6 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import ru.school.timetable.TimetableApp
+import ru.school.timetable.core.AppLog
 import ru.school.timetable.service.TimetableService
 import java.time.Instant
 import java.time.ZoneId
@@ -47,9 +48,10 @@ class SystemEventReceiver : BroadcastReceiver() {
                     context.stopService(Intent(context, TimetableService::class.java))
                     app.container.notificationPublisher.cancelLive()
                 }
-            } catch (_: Throwable) {
+            } catch (error: Throwable) {
                 // Boot receiver не должен падать: следующий запуск приложения
                 // или AlarmManager повторит планирование.
+                AppLog.w(TAG, "Boot/time-change reschedule failed", error)
             } finally {
                 pendingResult.finish()
                 scope.cancel()
@@ -58,6 +60,8 @@ class SystemEventReceiver : BroadcastReceiver() {
     }
 
     private companion object {
+        const val TAG = "SystemEventReceiver"
+
         const val ACTION_EXACT_ALARM_PERMISSION_CHANGED =
             "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
 

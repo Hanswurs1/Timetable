@@ -58,6 +58,7 @@ class LiveNotificationFactory(private val context: Context) {
         settings: AppSettings,
         now: Instant = Instant.now(),
         homework: List<Homework> = emptyList(),
+        profileId: String = "main",
     ): Notification {
         val title = buildTitle(state, now)
         val baseText = buildText(state)
@@ -111,7 +112,7 @@ class LiveNotificationFactory(private val context: Context) {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         }
 
-        addActions(builder, state)
+        addActions(builder, state, profileId)
         return builder.build()
     }
 
@@ -121,14 +122,17 @@ class LiveNotificationFactory(private val context: Context) {
     private fun text(id: Int, vararg formatArgs: Any): String =
         context.localized().getString(id, *formatArgs)
 
-    private fun addActions(builder: Notification.Builder, state: DayState) {
+    private fun addActions(builder: Notification.Builder, state: DayState, profileId: String) {
         if (state.kind == DayKind.SCHOOL_DAY) {
             builder.addAction(
                 action(
                     action = NotificationContract.ACTION_MARK_DAY_OFF,
                     requestCode = 2101,
                     title = text(R.string.notification_action_day_off),
-                    extras = mapOf(NotificationContract.EXTRA_EPOCH_DAY to state.date.toEpochDay()),
+                    extras = mapOf(
+                        NotificationContract.EXTRA_EPOCH_DAY to state.date.toEpochDay(),
+                        NotificationContract.EXTRA_PROFILE_ID to profileId,
+                    ),
                 ),
             )
         }
@@ -143,6 +147,7 @@ class LiveNotificationFactory(private val context: Context) {
                     extras = mapOf(
                         NotificationContract.EXTRA_EPOCH_DAY to state.date.toEpochDay(),
                         NotificationContract.EXTRA_LESSON_ID to cancellable.id,
+                        NotificationContract.EXTRA_PROFILE_ID to profileId,
                     ),
                 ),
             )

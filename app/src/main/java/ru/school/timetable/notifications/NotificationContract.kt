@@ -11,4 +11,5 @@ object NotificationContract {
 
     const val EXTRA_EPOCH_DAY = "epoch_day"
     const val EXTRA_LESSON_ID = "lesson_id"
+    const val EXTRA_PROFILE_ID = "profile_id"
 }

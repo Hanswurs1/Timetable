@@ -86,6 +86,9 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 private val offsetChoices = listOf(1, 2, 3, 5, 10)
+
+/** 0 — sentinel «Всегда» в AppSettings.timerPreviewMinutes. */
+private val timerPreviewChoices = listOf(30, 60, 120, 0)
 private val profileColors = listOf(
     0xFF2E5BFF.toInt(),
     0xFF00796B.toInt(),
@@ -104,6 +107,7 @@ fun SettingsScreen(
     onOpenNotes: () -> Unit,
     onOpenTeachers: () -> Unit,
     onOpenAnalytics: () -> Unit,
+    onOpenImport: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val timetable by viewModel.timetable.collectAsStateWithLifecycle()
@@ -306,6 +310,37 @@ fun SettingsScreen(
                     viewModel.updateWindowPadding(padding.roundToInt())
                 },
             )
+
+            Text(
+                text = stringResource(R.string.settings_timer_preview),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                text = stringResource(R.string.settings_timer_preview_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                timerPreviewChoices.forEach { minutes ->
+                    FilterChip(
+                        selected = settings.timerPreviewMinutes == minutes,
+                        onClick = { viewModel.updateTimerPreview(minutes) },
+                        label = {
+                            Text(
+                                when (minutes) {
+                                    30 -> stringResource(R.string.timer_preview_30)
+                                    60 -> stringResource(R.string.timer_preview_60)
+                                    120 -> stringResource(R.string.timer_preview_120)
+                                    else -> stringResource(R.string.timer_preview_always)
+                                },
+                            )
+                        },
+                    )
+                }
+            }
         }
 
         SectionCard(title = stringResource(R.string.settings_profiles)) {
@@ -576,6 +611,12 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.settings_analytics))
+            }
+            OutlinedButton(
+                onClick = onOpenImport,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.settings_import_text))
             }
             Text(
                 text = stringResource(R.string.settings_calendar),

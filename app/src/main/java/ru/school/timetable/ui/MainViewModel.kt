@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.school.timetable.TimetableApp
 import ru.school.timetable.alarm.AlarmPlan
+import ru.school.timetable.core.AppLog
 import ru.school.timetable.core.AppSnapshot
 import ru.school.timetable.data.DayTemplate
 import ru.school.timetable.data.ProfileTimetable
@@ -28,6 +29,7 @@ import ru.school.timetable.domain.model.BellTime
 import ru.school.timetable.domain.model.DateOverride
 import ru.school.timetable.domain.model.HolidayRange
 import ru.school.timetable.domain.model.Homework
+import ru.school.timetable.domain.model.ImportLesson
 import ru.school.timetable.domain.model.Lesson
 import ru.school.timetable.domain.model.LessonNote
 import ru.school.timetable.domain.model.ScheduleProfile
@@ -112,20 +114,19 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
     init {
         viewModelScope.launch {
             runCatching { timetableRepository.ensureInitialized() }
+                .onFailure { AppLog.w(TAG, "Timetable initialization failed", it) }
         }
         // Любое изменение расписания или настроек пересобирает alarm-план и
         // приводит FGS в соответствие с актуальным окном. Collect идёт только
-        // пока процесс/VM живы; это не фоновый цикл.
+        // пока процесс/VM живы; это не фоновый цикл. immediateIfActive=true
+        // гарантирует, что правка «день в день» не ждёт следующей границы.
         viewModelScope.launch {
             combine(
                 timetableRepository.timetable,
                 settingsRepository.settings,
             ) { _, _ -> Unit }.collect {
-                runCatching {
-                    container.alarmScheduler.scheduleAll(immediateIfActive = false)
-                    container.homeworkReminderScheduler.schedule()
-                    reconcileLiveService()
-                }
+                runCatching { refreshLiveState(immediate = true) }
+                    .onFailure { AppLog.w(TAG, "Live refresh after flow change failed", it) }
             }
         }
     }
@@ -137,7 +138,7 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
         onComplete: () -> Unit,
     ) {
         viewModelScope.launch {
-            runCatching {
+            val result = mutateSchedule("complete onboarding") {
                 timetableRepository.ensureInitialized()
                 timetableRepository.resetOnboardingSchedule(
                     firstLessonMinute = firstLessonMinute,
@@ -145,16 +146,37 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
                     breakDurationMinutes = breakDurationMinutes,
                 )
                 settingsRepository.setOnboardingCompleted(true)
-                container.alarmScheduler.scheduleAll(immediateIfActive = false)
-                reconcileLiveService()
-            }.onSuccess { onComplete() }
+            }
+            if (result.isSuccess) onComplete()
         }
     }
 
     fun ensureLiveService() {
         viewModelScope.launch {
             runCatching { reconcileLiveService() }
+                .onFailure { AppLog.w(TAG, "Live service reconciliation failed", it) }
         }
+    }
+
+    /**
+     * Централизованная точка для всех правок расписания. Flow из Room обновит
+     * UI сам, но план alarm'ов и живое уведомление должны быть пересобраны
+     * сразу, не дожидаясь очередной границы урока.
+     */
+    private suspend fun <T> mutateSchedule(label: String, block: suspend () -> T): Result<T> {
+        val result = runCatching { block() }
+        result.exceptionOrNull()?.let { AppLog.w(TAG, "Schedule mutation failed: $label", it) }
+        if (result.isSuccess) {
+            runCatching { refreshLiveState(immediate = true) }
+                .onFailure { AppLog.w(TAG, "Live refresh failed after $label", it) }
+        }
+        return result
+    }
+
+    private suspend fun refreshLiveState(immediate: Boolean) {
+        container.alarmScheduler.scheduleAll(immediateIfActive = immediate)
+        container.homeworkReminderScheduler.schedule()
+        reconcileLiveService()
     }
 
     /**
@@ -185,121 +207,140 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
     }
 
     fun saveLesson(dayOfWeek: DayOfWeek, lesson: Lesson) = viewModelScope.launch {
-        runCatching { timetableRepository.saveLesson(dayOfWeek, lesson) }
+        mutateSchedule("save lesson") { timetableRepository.saveLesson(dayOfWeek, lesson) }
     }
 
     fun deleteLesson(lessonId: String) = viewModelScope.launch {
-        runCatching { timetableRepository.deleteLesson(lessonId) }
+        mutateSchedule("delete lesson") { timetableRepository.deleteLesson(lessonId) }
     }
 
     fun deleteLessons(lessonIds: Set<String>) = viewModelScope.launch {
-        runCatching { timetableRepository.deleteLessons(lessonIds) }
+        mutateSchedule("delete lessons") { timetableRepository.deleteLessons(lessonIds) }
     }
 
     fun swapLessons(firstId: String, secondId: String) = viewModelScope.launch {
-        runCatching { timetableRepository.swapLessons(firstId, secondId) }
+        mutateSchedule("swap lessons") { timetableRepository.swapLessons(firstId, secondId) }
     }
 
     fun reorderLessons(dayOfWeek: DayOfWeek, orderedIds: List<String>) = viewModelScope.launch {
-        runCatching { timetableRepository.reorderLessons(dayOfWeek, orderedIds) }
+        mutateSchedule("reorder lessons") {
+            timetableRepository.reorderLessons(dayOfWeek, orderedIds)
+        }
     }
 
     fun setDayOff(dayOfWeek: DayOfWeek, isDayOff: Boolean) = viewModelScope.launch {
-        runCatching { timetableRepository.setDayOff(dayOfWeek, isDayOff) }
+        mutateSchedule("set day off") { timetableRepository.setDayOff(dayOfWeek, isDayOff) }
     }
 
     fun copyDay(source: DayOfWeek, targets: Set<DayOfWeek>, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
-            val result = runCatching { timetableRepository.copyDay(source, targets) }
-                .getOrDefault(false)
-            onResult(result)
+            val result = mutateSchedule("copy day") {
+                timetableRepository.copyDay(source, targets)
+            }
+            onResult(result.getOrDefault(false))
         }
     }
 
     fun saveBellTime(bell: BellTime) = viewModelScope.launch {
-        runCatching { timetableRepository.saveBellTime(bell) }
+        mutateSchedule("save bell") { timetableRepository.saveBellTime(bell) }
     }
 
     fun saveTemplate(name: String, dayOfWeek: DayOfWeek) = viewModelScope.launch {
-        runCatching { timetableRepository.saveTemplate(name, dayOfWeek) }
+        mutateSchedule("save template") { timetableRepository.saveTemplate(name, dayOfWeek) }
     }
 
     fun applyTemplate(templateId: String, target: DayOfWeek) = viewModelScope.launch {
-        runCatching { timetableRepository.applyTemplate(templateId, target) }
+        mutateSchedule("apply template") {
+            timetableRepository.applyTemplate(templateId, target)
+        }
     }
 
     fun deleteTemplate(templateId: String) = viewModelScope.launch {
-        runCatching { timetableRepository.removeTemplate(templateId) }
+        mutateSchedule("delete template") { timetableRepository.removeTemplate(templateId) }
     }
 
     fun setActiveProfile(profileId: String) = viewModelScope.launch {
-        runCatching { timetableRepository.setActiveProfile(profileId) }
+        mutateSchedule("set active profile") { timetableRepository.setActiveProfile(profileId) }
     }
 
     fun createProfile(name: String, colorArgb: Int) = viewModelScope.launch {
-        runCatching { timetableRepository.createProfile(name, colorArgb) }
+        mutateSchedule("create profile") { timetableRepository.createProfile(name, colorArgb) }
     }
 
     fun updateProfile(profile: ScheduleProfile) = viewModelScope.launch {
-        runCatching { timetableRepository.updateProfile(profile) }
+        mutateSchedule("update profile") { timetableRepository.updateProfile(profile) }
     }
 
     fun deleteProfile(profileId: String, onResult: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            onResult(runCatching { timetableRepository.deleteProfile(profileId) }.getOrDefault(false))
+            val result = mutateSchedule("delete profile") {
+                timetableRepository.deleteProfile(profileId)
+            }
+            onResult(result.getOrDefault(false))
         }
     }
 
     fun saveHomework(item: Homework) = viewModelScope.launch {
         runCatching { timetableRepository.saveHomework(item) }
+            .onFailure { AppLog.w(TAG, "Saving homework failed", it) }
     }
 
     fun setHomeworkDone(id: String, done: Boolean) = viewModelScope.launch {
         runCatching { timetableRepository.setHomeworkDone(id, done) }
+            .onFailure { AppLog.w(TAG, "Updating homework failed", it) }
     }
 
     fun deleteHomework(id: String) = viewModelScope.launch {
         runCatching { timetableRepository.deleteHomework(id) }
+            .onFailure { AppLog.w(TAG, "Deleting homework failed", it) }
     }
 
     fun saveNote(note: LessonNote) = viewModelScope.launch {
         runCatching { timetableRepository.saveNote(note) }
+            .onFailure { AppLog.w(TAG, "Saving note failed", it) }
     }
 
     fun deleteNote(id: String) = viewModelScope.launch {
         runCatching { timetableRepository.deleteNote(id) }
+            .onFailure { AppLog.w(TAG, "Deleting note failed", it) }
     }
 
     fun saveTeacher(teacher: Teacher) = viewModelScope.launch {
         runCatching { timetableRepository.saveTeacher(teacher) }
+            .onFailure { AppLog.w(TAG, "Saving teacher failed", it) }
     }
 
     fun deleteTeacher(subject: String) = viewModelScope.launch {
         runCatching { timetableRepository.deleteTeacher(subject) }
+            .onFailure { AppLog.w(TAG, "Deleting teacher failed", it) }
     }
 
     fun saveHoliday(range: HolidayRange) = viewModelScope.launch {
-        runCatching { timetableRepository.setHoliday(range) }
+        mutateSchedule("save holiday") { timetableRepository.setHoliday(range) }
     }
 
     fun deleteHoliday(id: String) = viewModelScope.launch {
-        runCatching { timetableRepository.removeHoliday(id) }
+        mutateSchedule("delete holiday") { timetableRepository.removeHoliday(id) }
     }
 
     fun markDateOff(date: LocalDate, note: String) = viewModelScope.launch {
-        runCatching { timetableRepository.markDateOff(date, note) }
+        mutateSchedule("mark date off") { timetableRepository.markDateOff(date, note) }
     }
 
     fun markDate(date: LocalDate, override: DateOverride) = viewModelScope.launch {
-        runCatching { timetableRepository.markDate(date, override) }
+        mutateSchedule("mark date") { timetableRepository.markDate(date, override) }
     }
 
     fun removeDateOverride(date: LocalDate) = viewModelScope.launch {
-        runCatching { timetableRepository.removeDateOverride(date) }
+        mutateSchedule("remove date override") {
+            timetableRepository.removeDateOverride(date)
+        }
     }
 
     fun cancelLessonOnDate(date: LocalDate, lessonId: String) = viewModelScope.launch {
-        runCatching { timetableRepository.cancelLessonOnDate(date, lessonId) }
+        mutateSchedule("cancel lesson on date") {
+            timetableRepository.cancelLessonOnDate(date, lessonId)
+        }
     }
 
     fun saveCustomDay(
@@ -308,19 +349,35 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
         lessons: List<Lesson>,
         previousDate: LocalDate? = null,
     ) = viewModelScope.launch {
-        runCatching {
+        mutateSchedule("save custom day") {
             timetableRepository.saveCustomDay(date, note, lessons, previousDate)
         }
     }
 
     fun setActiveShift(shift: Shift) = viewModelScope.launch {
-        runCatching { timetableRepository.setActiveShift(shift) }
+        mutateSchedule("set active shift") { timetableRepository.setActiveShift(shift) }
     }
 
     fun setAlternatingWeeks(enabled: Boolean) = viewModelScope.launch {
-        runCatching {
+        mutateSchedule("set alternating weeks") {
             val current = timetableRepository.snapshot().weekAStartMonday
             timetableRepository.setAlternatingWeeks(enabled, current)
+        }
+    }
+
+    /**
+     * Импорт уроков из текста. Заменяет уроки перечисленных дней и сразу
+     * пересобирает план/уведомление; колбэк получает число сохранённых уроков.
+     */
+    fun importTextSchedule(
+        lessonsByDay: Map<DayOfWeek, List<ImportLesson>>,
+        onResult: (Int) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val result = mutateSchedule("import text schedule") {
+                timetableRepository.importLessons(lessonsByDay)
+            }
+            onResult(result.getOrDefault(0))
         }
     }
 
@@ -350,6 +407,10 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
 
     fun updateWindowPadding(minutes: Int) = viewModelScope.launch {
         settingsRepository.setWindowPadding(minutes)
+    }
+
+    fun updateTimerPreview(minutes: Int) = viewModelScope.launch {
+        settingsRepository.setTimerPreviewMinutes(minutes)
     }
 
     fun updateLessonEndOffsets(values: Set<Int>) = viewModelScope.launch {
@@ -427,8 +488,16 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
         withContext(Dispatchers.IO) { timetableRepository.exportBackup() }
     }
 
-    suspend fun importBackup(raw: String): Result<Unit> = runCatching {
-        withContext(Dispatchers.IO) { timetableRepository.importBackup(raw) }
+    suspend fun importBackup(raw: String): Result<Unit> {
+        val result = runCatching {
+            withContext(Dispatchers.IO) { timetableRepository.importBackup(raw) }
+        }
+        result.exceptionOrNull()?.let { AppLog.w(TAG, "Backup import failed", it) }
+        if (result.isSuccess) {
+            runCatching { refreshLiveState(immediate = true) }
+                .onFailure { AppLog.w(TAG, "Live refresh after backup import failed", it) }
+        }
+        return result
     }
 
     suspend fun playTestSignal(): Boolean = withContext(Dispatchers.Default) {
@@ -455,5 +524,9 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
             @Suppress("UNCHECKED_CAST")
             return MainViewModel(app) as T
         }
+    }
+
+    private companion object {
+        const val TAG = "MainViewModel"
     }
 }

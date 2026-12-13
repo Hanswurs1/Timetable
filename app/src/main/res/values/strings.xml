@@ -79,6 +79,9 @@
     <string name="home_reason_empty">На этот день уроки не заданы.</string>
     <string name="home_day_summary">%1$s · уроков: %2$d</string>
     <string name="home_no_countdown">Занятий сегодня нет</string>
+    <string name="home_placeholder_after_school">Уроки на сегодня закончились, отдыхайте</string>
+    <string name="home_placeholder_before_school">Первый звонок в %1$s</string>
+    <string name="home_placeholder_rest">Сегодня занятий нет — отдыхайте</string>
     <string name="home_next_lesson">Следующий урок: %1$d-й, %2$s</string>
     <string name="home_first_lesson">Первый урок: %1$s</string>
     <string name="home_next_school_title">Следующий учебный день</string>
@@ -209,6 +212,12 @@
     <string name="settings_alternating_weeks_desc">Уроки с меткой A или B будут показываться только в соответствующую неделю.</string>
     <string name="settings_window_padding">Окно включения: %1$d мин · с запасом %2$d мин</string>
     <string name="settings_window_padding_desc">Сервис включается заранее, чтобы звонок-предупреждение успел сработать. Итоговый запас учитывает максимальный оффсет сигнала.</string>
+    <string name="settings_timer_preview">Показывать отсчёт заранее</string>
+    <string name="settings_timer_preview_desc">Крупный таймер до первого урока появляется только за выбранное время до начала. «Всегда» показывает отсчёт постоянно.</string>
+    <string name="timer_preview_30">30 мин</string>
+    <string name="timer_preview_60">1 ч</string>
+    <string name="timer_preview_120">2 ч</string>
+    <string name="timer_preview_always">Всегда</string>
     <string name="settings_signals">Звуковые предупреждения</string>
     <string name="settings_signal_mode">Режим</string>
     <string name="signal_mode_full">Звук и вибрация</string>
@@ -447,6 +456,25 @@
     <string name="message_calendar_exported">Событий добавлено: %1$d</string>
     <string name="message_calendar_failed">Не удалось записать в календарь</string>
     <string name="message_calendar_denied">Нет доступа к календарю</string>
+
+    <!-- Импорт из текста -->
+    <string name="settings_import_text">Импорт расписания из текста</string>
+    <string name="import_title">Импорт из текста</string>
+    <string name="import_hint">Вставьте строки вида «1. Математика 8:00–8:45». День можно задать заголовком: «Понедельник». Строки без заголовка попадут в выбранный день.</string>
+    <string name="import_text_label">Текст расписания</string>
+    <string name="import_day">День без заголовка</string>
+    <string name="import_preview_title">Предпросмотр</string>
+    <string name="import_preview_empty">Пока не найдено ни одного урока.</string>
+    <string name="import_preview_day_line">%1$s · %2$d-й · %3$s</string>
+    <string name="import_issue_line">Строка %1$d: %2$s</string>
+    <string name="import_issue_unparsed">не удалось разобрать строку</string>
+    <string name="import_issue_time">некорректное время</string>
+    <string name="import_issue_duplicate">повторяющийся номер урока</string>
+    <string name="import_issue_title">пустое название урока</string>
+    <string name="import_replace_warning">Уроки выбранной смены в этих днях будут заменены. Время звонков обновится и применится ко всем дням смены.</string>
+    <string name="import_save">Импортировать</string>
+    <string name="import_saved">Импортировано уроков: %1$d</string>
+    <string name="import_nothing">Не удалось найти уроки в тексте</string>
 
     <string name="editor_selected_count">Выбрано: %1$d</string>
     <string name="editor_selection_hint">Коснитесь урока, чтобы выбрать. Свайп вправо удаляет, двойное касание меняет местами.</string>

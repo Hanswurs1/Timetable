@@ -130,7 +130,11 @@ fun HomeScreen(
             onSelect = viewModel::setActiveProfile,
         )
 
-        HeroCard(state = state, now = now)
+        HeroCard(
+            state = state,
+            now = now,
+            timerPreviewMinutes = settings.timerPreviewMinutes,
+        )
 
         HomeworkSummaryCard(
             homework = homework,
@@ -218,7 +222,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HeroCard(state: DayState, now: Instant) {
+private fun HeroCard(state: DayState, now: Instant, timerPreviewMinutes: Int) {
     val accentColor = when (state.phase) {
         Phase.LESSON -> MaterialTheme.colorScheme.primaryContainer
         Phase.BREAK -> MaterialTheme.colorScheme.secondaryContainer
@@ -247,18 +251,27 @@ private fun HeroCard(state: DayState, now: Instant) {
                 )
             }
 
-            val hasCountdown = state.segmentEnd.isAfter(now) && when (state.phase) {
-                Phase.BEFORE_SCHOOL,
-                Phase.LESSON,
-                Phase.BREAK,
-                Phase.AFTER_SCHOOL -> true
+            val timerTarget = when (state.phase) {
+                // Урок и перемена — активные сегменты: таймер виден всегда.
+                Phase.LESSON, Phase.BREAK -> state.segmentEnd.takeIf { it.isAfter(now) }
 
-                Phase.DAY_OFF, Phase.HOLIDAY -> state.nextSchoolStart != null
+                // До первого звонка показываем отсчёт только в выбранном окне.
+                Phase.BEFORE_SCHOOL -> state.segmentEnd.takeIf {
+                    it.isAfter(now) && timerIsVisible(now, it, timerPreviewMinutes)
+                }
+
+                // После уроков крупная фраза важнее обратного отсчёта.
+                Phase.AFTER_SCHOOL -> null
+
+                // Выходной/каникулы: заглушка, пока до школы не осталось N минут.
+                Phase.DAY_OFF, Phase.HOLIDAY -> state.nextSchoolStart?.takeIf {
+                    it.isAfter(now) && timerIsVisible(now, it, timerPreviewMinutes)
+                }
             }
 
-            if (hasCountdown) {
+            if (timerTarget != null) {
                 Text(
-                    text = countdownText(now, state.segmentEnd),
+                    text = countdownText(now, timerTarget),
                     style = MaterialTheme.typography.displayMedium.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
@@ -271,7 +284,7 @@ private fun HeroCard(state: DayState, now: Instant) {
                 )
             } else {
                 Text(
-                    text = stringResource(R.string.home_no_countdown),
+                    text = placeholderText(state),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -374,6 +387,22 @@ private fun countdownLabel(state: DayState): String = when (state.phase) {
     Phase.BREAK -> stringResource(R.string.countdown_break)
     Phase.AFTER_SCHOOL -> stringResource(R.string.countdown_next_school)
     Phase.DAY_OFF, Phase.HOLIDAY -> stringResource(R.string.countdown_next_school)
+}
+
+/** 0 минут — «всегда»; иначе отсчёт появляется за N минут до цели. */
+private fun timerIsVisible(now: Instant, target: Instant, previewMinutes: Int): Boolean =
+    previewMinutes <= 0 || !now.isBefore(target.minusSeconds(previewMinutes * 60L))
+
+@Composable
+private fun placeholderText(state: DayState): String = when (state.phase) {
+    Phase.AFTER_SCHOOL -> stringResource(R.string.home_placeholder_after_school)
+    Phase.BEFORE_SCHOOL -> stringResource(
+        R.string.home_placeholder_before_school,
+        formatClock(state.segmentEnd),
+    )
+
+    Phase.DAY_OFF, Phase.HOLIDAY -> stringResource(R.string.home_placeholder_rest)
+    else -> stringResource(R.string.home_no_countdown)
 }
 
 @Composable

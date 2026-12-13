@@ -28,7 +28,13 @@ class NotificationPublisher(
         val snapshot = snapshotRepository.load()
         val state = snapshot.engine().stateAt(now, ZoneId.systemDefault())
         return PreparedLiveNotification(
-            factory.buildLive(state, snapshot.settings, now, snapshot.timetable.homework),
+            factory.buildLive(
+                state = state,
+                settings = snapshot.settings,
+                now = now,
+                homework = snapshot.timetable.homework,
+                profileId = snapshot.timetable.profileId,
+            ),
             state,
             snapshot,
         )

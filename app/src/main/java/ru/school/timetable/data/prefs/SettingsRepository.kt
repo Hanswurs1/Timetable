@@ -45,6 +45,7 @@ class SettingsRepository(private val context: Context) {
         val duration = intPreferencesKey("signal_duration")
         val homeworkReminders = booleanPreferencesKey("homework_reminders")
         val homeworkReminderMinute = intPreferencesKey("homework_reminder_minute")
+        val timerPreview = intPreferencesKey("timer_preview_minutes")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data
@@ -106,6 +107,10 @@ class SettingsRepository(private val context: Context) {
     suspend fun setHomeworkReminderMinutes(value: Int) =
         edit(Keys.homeworkReminderMinute, value.coerceIn(0, 23 * 60 + 59))
 
+    /** 0 — показывать отсчёт всегда; остальные значения задают порог в минутах. */
+    suspend fun setTimerPreviewMinutes(value: Int) =
+        edit(Keys.timerPreview, value.coerceIn(0, 180))
+
     private suspend fun <T> edit(key: Preferences.Key<T>, value: T) {
         context.settingsDataStore.edit { it[key] = value }
     }
@@ -144,6 +149,8 @@ class SettingsRepository(private val context: Context) {
             homeworkRemindersEnabled = prefs[Keys.homeworkReminders] ?: true,
             homeworkReminderMinutes = (prefs[Keys.homeworkReminderMinute] ?: 18 * 60)
                 .coerceIn(0, 23 * 60 + 59),
+            timerPreviewMinutes = (prefs[Keys.timerPreview] ?: 60)
+                .let { if (it < 0) 60 else it.coerceAtMost(180) },
         )
     }
 

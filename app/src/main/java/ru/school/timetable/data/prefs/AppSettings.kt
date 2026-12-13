@@ -33,6 +33,11 @@ data class AppSettings(
     val homeworkRemindersEnabled: Boolean = true,
     /** Время напоминания в минутах от полуночи. */
     val homeworkReminderMinutes: Int = 18 * 60,
+    /**
+     * За сколько минут до первого урока показывать крупный отсчёт.
+     * 0 — показывать всегда (sentinel, чтобы не добавлять отдельный флаг).
+     */
+    val timerPreviewMinutes: Int = 60,
 ) {
     /**
      * Один PendingIntent на правило. Ограничение 16 правил не даёт разрастись
@@ -66,4 +71,11 @@ data class AppSettings(
     val signalsFullyDisabled: Boolean
         get() = signalMode == SignalMode.SILENT ||
             (signalMode == SignalMode.VIBRATION_ONLY && !vibrationEnabled)
+
+    /** 0 — отсчёт показывается всегда, без порога. */
+    val timerPreviewAlways: Boolean
+        get() = timerPreviewMinutes <= 0
+
+    val timerPreviewThresholdMinutes: Int
+        get() = timerPreviewMinutes.coerceAtLeast(0)
 }

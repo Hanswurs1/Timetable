@@ -66,6 +66,14 @@ data class DaySchedule(
     val lessons: List<Lesson> = emptyList(),
 )
 
+/** Урок, разобранный из текста и готовый к пакетной записи. */
+data class ImportLesson(
+    val number: Int,
+    val title: String,
+    val startMinute: Int,
+    val endMinute: Int,
+)
+
 data class HolidayRange(
     val id: String,
     val title: String,

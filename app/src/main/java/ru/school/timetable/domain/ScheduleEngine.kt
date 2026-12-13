@@ -437,21 +437,55 @@ class ScheduleEngine(private val timetable: Timetable) {
         val start: Instant,
     )
 
+    private data class NextSchoolKey(
+        val afterDate: LocalDate,
+        val zone: ZoneId,
+    )
+
+    /*
+     * Поиск следующего учебного дня может перебирать сотни дат (каникулы,
+     * длинные выходные). stateAt/nextTransition вызывают его по несколько раз
+     * за один и тот же момент, поэтому результат кэшируется на время жизни
+     * engine: Timetable иммутабельна, а ключ включает зону. Размер ограничен,
+     * чтобы долгоживущий engine не накапливал память.
+     */
+    private val nextSchoolCache = object : LinkedHashMap<NextSchoolKey, NextLesson?>(
+        CACHE_INITIAL_CAPACITY,
+        0.75f,
+        true,
+    ) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<NextSchoolKey, NextLesson?>?,
+        ): Boolean = size > CACHE_MAX_ENTRIES
+    }
+    private val nextSchoolCacheLock = Any()
+
     private fun nextSchoolInfo(after: Instant, zone: ZoneId): NextLesson? {
-        var date = after.atZone(zone).toLocalDate()
-        repeat(400) {
-            val day = effectiveDay(date)
-            if (day.isSchoolDay) {
-                val lesson = day.lessons.first()
-                val start = instantAt(date, lesson.startMinute, zone)
-                if (start.isAfter(after)) return NextLesson(date, lesson, start)
-            }
-            date = date.plusDays(1)
+        val date = after.atZone(zone).toLocalDate()
+        val today = effectiveDay(date)
+        if (today.isSchoolDay) {
+            val lesson = today.lessons.first()
+            val start = instantAt(date, lesson.startMinute, zone)
+            if (start.isAfter(after)) return NextLesson(date, lesson, start)
         }
-        return null
+        return nextSchoolInfo(date, zone)
     }
 
     private fun nextSchoolInfo(afterDate: LocalDate, zone: ZoneId): NextLesson? {
+        val key = NextSchoolKey(afterDate, zone)
+        synchronized(nextSchoolCacheLock) {
+            if (nextSchoolCache.containsKey(key)) {
+                return nextSchoolCache[key]
+            }
+        }
+        val computed = computeNextSchoolInfo(afterDate, zone)
+        synchronized(nextSchoolCacheLock) {
+            nextSchoolCache[key] = computed
+        }
+        return computed
+    }
+
+    private fun computeNextSchoolInfo(afterDate: LocalDate, zone: ZoneId): NextLesson? {
         var date = afterDate.plusDays(1)
         repeat(400) {
             val day = effectiveDay(date)
@@ -507,5 +541,10 @@ class ScheduleEngine(private val timetable: Timetable) {
     private fun floorMod(value: Long, modulus: Long): Long {
         val result = value % modulus
         return if (result < 0) result + modulus else result
+    }
+
+    private companion object {
+        const val CACHE_INITIAL_CAPACITY = 16
+        const val CACHE_MAX_ENTRIES = 64
     }
 }

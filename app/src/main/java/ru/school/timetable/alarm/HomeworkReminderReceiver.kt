@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import ru.school.timetable.MainActivity
 import ru.school.timetable.R
 import ru.school.timetable.TimetableApp
+import ru.school.timetable.core.AppLog
 import ru.school.timetable.data.prefs.localized
 import ru.school.timetable.domain.model.Homework
 import ru.school.timetable.notifications.NotificationChannels
@@ -45,8 +46,9 @@ class HomeworkReminderReceiver : BroadcastReceiver() {
                     if (upcoming.isNotEmpty()) publish(context, upcoming, today)
                 }
                 app.container.homeworkReminderScheduler.schedule()
-            } catch (_: Throwable) {
+            } catch (error: Throwable) {
                 // Напоминание не должно ронять процесс; следующий запуск повторит.
+                AppLog.w(TAG, "Homework reminder failed", error)
             } finally {
                 pendingResult.finish()
                 scope.cancel()
@@ -98,5 +100,6 @@ class HomeworkReminderReceiver : BroadcastReceiver() {
 
     private companion object {
         const val HOMEWORK_NOTIFICATION_ID = 3101
+        const val TAG = "HomeworkReminder"
     }
 }
