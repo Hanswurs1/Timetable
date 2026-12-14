@@ -39,12 +39,13 @@ data class LessonEntity(
 )
 
 /**
- * Время звонков хранится отдельно от уроков. Ключ — расписание, смена и номер
- * урока; поэтому один и тот же номер во всех днях недели имеет одинаковое время.
+ * Время звонков хранится отдельно от уроков. Ключ — расписание, смена, номер
+ * урока и день недели. dayOfWeek = -1 означает общее время для всех дней;
+ * значение 1..7 задаёт отдельное время для конкретного дня.
  */
 @Entity(
     tableName = "bell_times",
-    primaryKeys = ["profileId", "shift", "number"],
+    primaryKeys = ["profileId", "shift", "number", "dayOfWeek"],
 )
 data class BellTimeEntity(
     val profileId: String,
@@ -52,6 +53,7 @@ data class BellTimeEntity(
     val number: Int,
     val startMinute: Int,
     val endMinute: Int,
+    val dayOfWeek: Int = -1,
 )
 
 @Entity(tableName = "holidays")

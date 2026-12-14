@@ -26,10 +26,11 @@ import ru.school.timetable.domain.model.BellTime
 import ru.school.timetable.domain.model.Lesson
 import ru.school.timetable.domain.model.Shift
 import ru.school.timetable.domain.model.WeekParity
+import ru.school.timetable.domain.model.resolveBellTime
 
 /**
- * Редактирует только содержание урока. Время всегда берётся из звонка, поэтому
- * здесь нет выбора start/end: изменение звонка обновляет все дни сразу.
+ * Редактирует только содержание урока. Время всегда берётся из звонка,
+ * действующего в выбранный день недели, поэтому здесь нет выбора start/end.
  */
 @Composable
 fun LessonContentDialog(
@@ -37,6 +38,7 @@ fun LessonContentDialog(
     existing: List<Lesson>,
     bells: List<BellTime>,
     shift: Shift,
+    dayOfWeek: Int,
     showParity: Boolean = true,
     onDismiss: () -> Unit,
     onSave: (Lesson) -> Unit,
@@ -47,7 +49,7 @@ fun LessonContentDialog(
     var parity by remember(initial.id) { mutableStateOf(initial.parity) }
 
     val number = numberText.toIntOrNull()?.coerceIn(1, 20) ?: initial.number
-    val bell = bells.firstOrNull { it.shift == shift && it.number == number }
+    val bell = resolveBellTime(bells, shift, number, dayOfWeek)
     val duplicate = existing.any { other ->
         other.id != initial.id &&
             other.number == number &&

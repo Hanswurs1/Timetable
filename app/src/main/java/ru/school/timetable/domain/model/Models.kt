@@ -21,7 +21,8 @@ data class ScheduleProfile(
 )
 
 /**
- * Звонок: единое время начала и конца для номера урока в смене.
+ * Звонок: время начала и конца для номера урока в смене. dayOfWeek = -1
+ * означает общее время для всех дней, 1..7 (ISO) — время конкретного дня.
  * Уроки хранят только номер звонка, поэтому изменение времени не затрагивает
  * предметы и кабинеты.
  */
@@ -30,13 +31,42 @@ data class BellTime(
     val startMinute: Int,
     val endMinute: Int,
     val shift: Shift = Shift.FIRST,
+    val dayOfWeek: Int = ALL_DAYS,
 ) {
     val durationMinutes: Int get() = endMinute - startMinute
     val isValid: Boolean get() =
         number in 1..20 &&
             startMinute in 0..1439 &&
             endMinute in 1..1440 &&
-            endMinute > startMinute
+            endMinute > startMinute &&
+            (dayOfWeek == ALL_DAYS || dayOfWeek in 1..7)
+
+    fun appliesTo(day: Int): Boolean = dayOfWeek == ALL_DAYS || dayOfWeek == day
+
+    companion object {
+        /** Значение «звонок действует во все дни недели». */
+        const val ALL_DAYS = -1
+    }
+}
+
+/**
+ * Ищет звонок для конкретного дня: сначала точное совпадение, затем общий
+ * вариант dayOfWeek = -1. Если день не задан, используется только общий.
+ */
+fun resolveBellTime(
+    bells: List<BellTime>,
+    shift: Shift,
+    number: Int,
+    dayOfWeek: Int? = null,
+): BellTime? {
+    if (dayOfWeek != null) {
+        bells.firstOrNull {
+            it.shift == shift && it.number == number && it.dayOfWeek == dayOfWeek
+        }?.let { return it }
+    }
+    return bells.firstOrNull {
+        it.shift == shift && it.number == number && it.dayOfWeek == BellTime.ALL_DAYS
+    }
 }
 
 /**
@@ -152,8 +182,8 @@ data class Timetable(
     fun day(dayOfWeek: DayOfWeek): DaySchedule =
         days[dayOfWeek] ?: DaySchedule(dayOfWeek = dayOfWeek, isDayOff = true)
 
-    fun bellTime(shift: Shift, number: Int): BellTime? =
-        bellTimes.firstOrNull { it.shift == shift && it.number == number }
+    fun bellTime(shift: Shift, number: Int, dayOfWeek: DayOfWeek? = null): BellTime? =
+        resolveBellTime(bellTimes, shift, number, dayOfWeek?.value)
 
     fun homeworkFor(date: LocalDate, subject: String): List<Homework> = homework.filter {
         it.date == date && it.subject.equals(subject.trim(), ignoreCase = true)

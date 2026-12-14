@@ -39,6 +39,7 @@ import ru.school.timetable.domain.model.HolidayRange
 import ru.school.timetable.domain.model.Lesson
 import ru.school.timetable.domain.model.Timetable
 import ru.school.timetable.domain.model.WeekParity
+import ru.school.timetable.domain.model.resolveBellTime
 import ru.school.timetable.ui.MainViewModel
 import ru.school.timetable.ui.components.LessonContentDialog
 import ru.school.timetable.ui.components.SectionCard
@@ -333,7 +334,8 @@ private fun CustomDayDialog(
     val engine = remember(snapshot) { ScheduleEngine(snapshot) }
     val bells = snapshot.bellTimes
         .filter { it.shift == snapshot.activeShift }
-        .sortedBy { it.number }
+        .sortedWith(compareBy({ it.number }, { it.dayOfWeek }))
+    val dayOfWeek = date.dayOfWeek.value
     val baseLessons = remember(snapshot, date) {
         val parity = engine.parityFor(date)
         snapshot.day(date.dayOfWeek).lessons
@@ -391,7 +393,7 @@ private fun CustomDayDialog(
                     )
                 } else {
                     lessons.forEach { lesson ->
-                        val bell = bells.firstOrNull { it.number == lesson.number }
+                        val bell = resolveBellTime(bells, snapshot.activeShift, lesson.number, dayOfWeek)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -434,7 +436,7 @@ private fun CustomDayDialog(
                         val nextNumber = (1..20).firstOrNull { number ->
                             lessons.none { it.number == number }
                         } ?: 1
-                        val bell = bells.firstOrNull { it.number == nextNumber }
+                        val bell = resolveBellTime(bells, snapshot.activeShift, nextNumber, dayOfWeek)
                         val start = bell?.startMinute ?: (8 * 60)
                         editingLesson = Lesson(
                             id = UUID.randomUUID().toString(),
@@ -471,6 +473,7 @@ private fun CustomDayDialog(
             existing = lessons,
             bells = bells,
             shift = snapshot.activeShift,
+            dayOfWeek = dayOfWeek,
             showParity = false,
             onDismiss = { editingLesson = null },
             onSave = { updated ->

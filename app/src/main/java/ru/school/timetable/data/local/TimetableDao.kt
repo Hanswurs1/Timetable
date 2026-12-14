@@ -21,7 +21,7 @@ interface TimetableDao {
     @Query("SELECT * FROM lessons WHERE profileId = :profileId ORDER BY dayOfWeek, number")
     fun observeLessons(profileId: String): Flow<List<LessonEntity>>
 
-    @Query("SELECT * FROM bell_times WHERE profileId = :profileId ORDER BY shift, number")
+    @Query("SELECT * FROM bell_times WHERE profileId = :profileId ORDER BY shift, number, dayOfWeek")
     fun observeBellTimes(profileId: String): Flow<List<BellTimeEntity>>
 
     @Query("SELECT * FROM holidays WHERE profileId = :profileId ORDER BY startEpochDay")
@@ -48,7 +48,7 @@ interface TimetableDao {
     @Query("SELECT * FROM lessons ORDER BY profileId, dayOfWeek, number")
     fun observeAllLessons(): Flow<List<LessonEntity>>
 
-    @Query("SELECT * FROM bell_times ORDER BY profileId, shift, number")
+    @Query("SELECT * FROM bell_times ORDER BY profileId, shift, number, dayOfWeek")
     fun observeAllBellTimes(): Flow<List<BellTimeEntity>>
 
     @Query("SELECT * FROM holidays ORDER BY profileId, startEpochDay")
@@ -75,7 +75,7 @@ interface TimetableDao {
     @Query("SELECT * FROM lessons WHERE profileId = :profileId ORDER BY dayOfWeek, number")
     suspend fun getLessons(profileId: String): List<LessonEntity>
 
-    @Query("SELECT * FROM bell_times WHERE profileId = :profileId ORDER BY shift, number")
+    @Query("SELECT * FROM bell_times WHERE profileId = :profileId ORDER BY shift, number, dayOfWeek")
     suspend fun getBellTimes(profileId: String): List<BellTimeEntity>
 
     @Query("SELECT * FROM holidays WHERE profileId = :profileId ORDER BY startEpochDay")
@@ -102,7 +102,7 @@ interface TimetableDao {
     @Query("SELECT * FROM lessons ORDER BY profileId, dayOfWeek, number")
     suspend fun getAllLessons(): List<LessonEntity>
 
-    @Query("SELECT * FROM bell_times ORDER BY profileId, shift, number")
+    @Query("SELECT * FROM bell_times ORDER BY profileId, shift, number, dayOfWeek")
     suspend fun getAllBellTimes(): List<BellTimeEntity>
 
     @Query("SELECT * FROM holidays ORDER BY profileId, startEpochDay")
@@ -207,8 +207,11 @@ interface TimetableDao {
     @Query("DELETE FROM lessons WHERE profileId = :profileId AND dayOfWeek = :dayOfWeek AND shift = :shift")
     suspend fun deleteLessonsForDayAndShift(profileId: String, dayOfWeek: Int, shift: String)
 
+    @Query("DELETE FROM bell_times WHERE profileId = :profileId AND shift = :shift AND number = :number AND dayOfWeek = :dayOfWeek")
+    suspend fun deleteBellTime(profileId: String, shift: String, number: Int, dayOfWeek: Int)
+
     @Query("DELETE FROM bell_times WHERE profileId = :profileId AND shift = :shift AND number = :number")
-    suspend fun deleteBellTime(profileId: String, shift: String, number: Int)
+    suspend fun deleteBellTimesForNumber(profileId: String, shift: String, number: Int)
 
     @Query("DELETE FROM holidays WHERE id = :id")
     suspend fun deleteHoliday(id: String)

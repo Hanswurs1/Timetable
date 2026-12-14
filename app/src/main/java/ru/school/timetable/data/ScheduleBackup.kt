@@ -29,6 +29,8 @@ data class BellTimeDto(
     val startMinute: Int,
     val endMinute: Int,
     val profileId: String = "main",
+    /** -1 — общее время для всех дней, 1..7 — конкретный день. */
+    val dayOfWeek: Int = -1,
 )
 
 @Serializable
@@ -118,8 +120,8 @@ data class BackupTeacherDto(
 
 @Serializable
 data class ScheduleBackup(
-    /** 3 — профили, ДЗ, заметки и преподаватели; 2 — звонки; 1 — старый формат. */
-    val schemaVersion: Int = 3,
+    /** 4 — звонки по дням недели; 3 — профили, ДЗ, заметки и преподаватели; 2 — звонки; 1 — старый формат. */
+    val schemaVersion: Int = 4,
     val exportedAtEpochMillis: Long,
     val weekdays: List<BackupWeekdayDto> = emptyList(),
     val lessons: List<BackupLessonDto> = emptyList(),
@@ -145,7 +147,7 @@ object ScheduleCodec {
 
     fun decode(raw: String): ScheduleBackup {
         val value = json.decodeFromString(ScheduleBackup.serializer(), raw)
-        require(value.schemaVersion in 1..3) { "Unsupported backup schema version: ${value.schemaVersion}" }
+        require(value.schemaVersion in 1..4) { "Unsupported backup schema version: ${value.schemaVersion}" }
         require(value.meta.weekAAnchorEpochDay != Long.MIN_VALUE) { "Invalid metadata" }
         require(
             value.bellTimes.all {
@@ -153,7 +155,8 @@ object ScheduleCodec {
                     it.startMinute in 0..1439 &&
                     it.endMinute in 1..1440 &&
                     it.endMinute > it.startMinute &&
-                    it.shift in setOf("FIRST", "SECOND")
+                    it.shift in setOf("FIRST", "SECOND") &&
+                    (it.dayOfWeek == -1 || it.dayOfWeek in 1..7)
             },
         ) { "Invalid bell time in backup" }
         require(value.profiles.all { it.id.isNotBlank() && it.name.isNotBlank() }) {

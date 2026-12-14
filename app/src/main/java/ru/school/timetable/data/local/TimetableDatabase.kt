@@ -21,7 +21,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         NoteEntity::class,
         TeacherEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class TimetableDatabase : RoomDatabase() {
@@ -287,13 +287,41 @@ abstract class TimetableDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Схема 4 добавляет день недели к звонкам. Старые записи становятся
+         * общими для всех дней (dayOfWeek = -1), поэтому существующее время
+         * звонков сохраняется без изменений.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `bell_times_new` (" +
+                        "`profileId` TEXT NOT NULL, " +
+                        "`shift` TEXT NOT NULL, " +
+                        "`number` INTEGER NOT NULL, " +
+                        "`startMinute` INTEGER NOT NULL, " +
+                        "`endMinute` INTEGER NOT NULL, " +
+                        "`dayOfWeek` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`profileId`, `shift`, `number`, `dayOfWeek`))",
+                )
+                db.execSQL(
+                    "INSERT INTO `bell_times_new` " +
+                        "(`profileId`, `shift`, `number`, `startMinute`, `endMinute`, `dayOfWeek`) " +
+                        "SELECT `profileId`, `shift`, `number`, `startMinute`, `endMinute`, -1 " +
+                        "FROM `bell_times`",
+                )
+                db.execSQL("DROP TABLE `bell_times`")
+                db.execSQL("ALTER TABLE `bell_times_new` RENAME TO `bell_times`")
+            }
+        }
+
         fun create(context: Context): TimetableDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 TimetableDatabase::class.java,
                 "timetable.db",
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

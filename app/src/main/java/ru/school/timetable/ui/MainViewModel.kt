@@ -241,8 +241,14 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
         }
     }
 
-    fun saveBellTime(bell: BellTime) = viewModelScope.launch {
-        mutateSchedule("save bell") { timetableRepository.saveBellTime(bell) }
+    fun saveBellTime(
+        bell: BellTime,
+        days: Set<DayOfWeek> = emptySet(),
+        originalDayOfWeek: Int? = null,
+    ) = viewModelScope.launch {
+        mutateSchedule("save bell") {
+            timetableRepository.saveBellTime(bell, days, originalDayOfWeek)
+        }
     }
 
     fun saveTemplate(name: String, dayOfWeek: DayOfWeek) = viewModelScope.launch {

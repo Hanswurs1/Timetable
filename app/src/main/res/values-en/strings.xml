@@ -112,9 +112,12 @@
     <string name="editor_add_lesson">Add lesson</string>
     <string name="editor_copy_day">Copy day</string>
     <string name="editor_bells_title">Bells</string>
-    <string name="editor_bells_hint">Lesson times come from bells. Editing a bell updates every day in this shift.</string>
+    <string name="editor_bells_hint">Lesson times come from bells. You can set different times for specific days; “All days” is the shared fallback.</string>
     <string name="editor_bells_empty">No bells yet. Add the first one.</string>
-    <string name="editor_bell_row">Lesson %1$d</string>
+    <string name="editor_bell_row_days">Lesson %1$d · %2$s</string>
+    <string name="editor_bell_days">Days of week</string>
+    <string name="editor_bell_all_days">All days</string>
+    <string name="editor_bell_no_days">Select at least one day.</string>
     <string name="editor_bell_add">Add bell</string>
     <string name="editor_bell_edit_title">Edit bell</string>
     <string name="editor_bell_new_title">New bell</string>

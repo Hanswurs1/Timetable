@@ -37,6 +37,7 @@ import ru.school.timetable.domain.model.Shift
 import ru.school.timetable.domain.model.Teacher
 import ru.school.timetable.domain.model.Timetable
 import ru.school.timetable.domain.model.WeekParity
+import ru.school.timetable.domain.model.resolveBellTime
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -138,9 +139,9 @@ class TimetableRepository(
             dao.observeBellTimes(profileId),
             dao.observeTeachers(profileId),
         ) { entities, bells, teachers ->
-            val bellMap = bellMap(bells)
+            val bellTimes = bells.mapNotNull { it.toDomain() }
             val teacherMap = teacherMap(teachers)
-            entities.map { toTemplate(it, bellMap, teacherMap) }
+            entities.map { toTemplate(it, bellTimes, teacherMap) }
         }
     }.distinctUntilChanged()
 
@@ -272,7 +273,12 @@ class TimetableRepository(
         val profileId = activeProfileId()
         db.withTransaction {
             dao.upsertWeekday(WeekdayEntity(profileId, dayOfWeek.value, isDayOff = false))
-            if (dao.getBellTimes(profileId).none { it.shift == lesson.shift.name && it.number == lesson.number }) {
+            val hasBell = dao.getBellTimes(profileId).any {
+                it.shift == lesson.shift.name &&
+                    it.number == lesson.number &&
+                    (it.dayOfWeek == BellTime.ALL_DAYS || it.dayOfWeek == dayOfWeek.value)
+            }
+            if (!hasBell) {
                 dao.upsertBellTime(defaultBellEntity(profileId, lesson.shift, lesson.number))
             }
             dao.upsertLesson(lesson.toEntity(profileId, dayOfWeek))
@@ -305,7 +311,7 @@ class TimetableRepository(
                 ?: Shift.FIRST.name
             db.withTransaction {
                 val newLessons = mutableListOf<LessonEntity>()
-                val newBells = LinkedHashMap<Int, BellTimeEntity>()
+                val bellTimesByNumber = LinkedHashMap<Int, LinkedHashMap<Int, Pair<Int, Int>>>()
                 val newWeekdays = mutableListOf<WeekdayEntity>()
                 entries.forEach { (day, lessons) ->
                     require(lessons.map { it.number }.distinct().size == lessons.size) {
@@ -314,13 +320,9 @@ class TimetableRepository(
                     dao.deleteLessonsForDayAndShift(profileId, day.value, shiftName)
                     newWeekdays += WeekdayEntity(profileId, day.value, isDayOff = false)
                     lessons.forEach { lesson ->
-                        newBells[lesson.number] = BellTimeEntity(
-                            profileId = profileId,
-                            shift = shiftName,
-                            number = lesson.number,
-                            startMinute = lesson.startMinute,
-                            endMinute = lesson.endMinute,
-                        )
+                        bellTimesByNumber
+                            .getOrPut(lesson.number) { LinkedHashMap() }[day.value] =
+                            lesson.startMinute to lesson.endMinute
                         newLessons += Lesson(
                             id = UUID.randomUUID().toString(),
                             number = lesson.number,
@@ -332,9 +334,35 @@ class TimetableRepository(
                         ).toEntity(profileId, day)
                     }
                 }
+                val newBells = mutableListOf<BellTimeEntity>()
+                bellTimesByNumber.forEach { (number, timesByDay) ->
+                    dao.deleteBellTimesForNumber(profileId, shiftName, number)
+                    // Общее время берём из последнего дня импорта, как раньше.
+                    val default = timesByDay.values.last()
+                    newBells += BellTimeEntity(
+                        profileId = profileId,
+                        shift = shiftName,
+                        number = number,
+                        startMinute = default.first,
+                        endMinute = default.second,
+                        dayOfWeek = BellTime.ALL_DAYS,
+                    )
+                    timesByDay.forEach { (dayOfWeek, time) ->
+                        if (time != default) {
+                            newBells += BellTimeEntity(
+                                profileId = profileId,
+                                shift = shiftName,
+                                number = number,
+                                startMinute = time.first,
+                                endMinute = time.second,
+                                dayOfWeek = dayOfWeek,
+                            )
+                        }
+                    }
+                }
                 // Один вызов на таблицу: меньше round-trip'ов внутри транзакции.
                 dao.upsertWeekdays(newWeekdays)
-                dao.upsertBellTimes(newBells.values.toList())
+                dao.upsertBellTimes(newBells)
                 dao.upsertLessons(newLessons)
             }
             entries.values.sumOf { it.size }
@@ -382,7 +410,12 @@ class TimetableRepository(
                 val entity = byId.getValue(id)
                 val number = index + 1
                 val shift = runCatching { Shift.valueOf(entity.shift) }.getOrDefault(Shift.FIRST)
-                if (bells.none { it.shift == entity.shift && it.number == number }) {
+                if (bells.none {
+                        it.shift == entity.shift &&
+                            it.number == number &&
+                            (it.dayOfWeek == BellTime.ALL_DAYS || it.dayOfWeek == dayOfWeek.value)
+                    }
+                ) {
                     val bell = defaultBellEntity(profileId, shift, number)
                     dao.upsertBellTime(bell)
                     bells += bell
@@ -420,15 +453,73 @@ class TimetableRepository(
         true
     }
 
-    suspend fun saveBellTime(bell: BellTime) = withContext(ioDispatcher) {
+    /**
+     * Сохраняет звонок. Если [days] пуст, сохраняется один вариант с
+     * dayOfWeek из [bell] (-1 — общий). Если выбраны отдельные дни, создаются
+     * записи для каждого дня; выбор всех семи дней заменяет общий звонок.
+     *
+     * [originalDayOfWeek] — день редактируемой записи. Нужен, чтобы при переносе
+     * звонка на другие дни не оставалась его старая копия. При правке дневного
+     * звонка выбор всех дней заменяет все записи номера общим временем; правка
+     * общего звонка, наоборот, не удаляет отдельные дни.
+     */
+    suspend fun saveBellTime(
+        bell: BellTime,
+        days: Set<DayOfWeek> = emptySet(),
+        originalDayOfWeek: Int? = null,
+    ) = withContext(ioDispatcher) {
         require(bell.isValid) { "Invalid bell time" }
-        dao.upsertBellTime(bell.toEntity(activeProfileId()))
+        require(
+            originalDayOfWeek == null ||
+                originalDayOfWeek == BellTime.ALL_DAYS ||
+                originalDayOfWeek in 1..7,
+        ) { "Invalid original bell day" }
+        val profileId = activeProfileId()
+        if (days.isEmpty()) {
+            dao.upsertBellTime(bell.toEntity(profileId))
+            return@withContext
+        }
+        db.withTransaction {
+            val wasDaySpecific = originalDayOfWeek != null &&
+                originalDayOfWeek != BellTime.ALL_DAYS
+            if (days.size == DayOfWeek.values().size) {
+                // Общий звонок не должен стирать отдельные дни, но если им
+                // заменяют дневной звонок, старые записи этого номера уходят.
+                if (wasDaySpecific || bell.dayOfWeek != BellTime.ALL_DAYS) {
+                    dao.deleteBellTimesForNumber(profileId, bell.shift.name, bell.number)
+                }
+                dao.upsertBellTime(bell.copy(dayOfWeek = BellTime.ALL_DAYS).toEntity(profileId))
+            } else {
+                if (
+                    originalDayOfWeek != null &&
+                    originalDayOfWeek != BellTime.ALL_DAYS &&
+                    days.none { it.value == originalDayOfWeek }
+                ) {
+                    dao.deleteBellTime(profileId, bell.shift.name, bell.number, originalDayOfWeek)
+                }
+                dao.upsertBellTimes(
+                    days.sortedBy { it.value }.map { day ->
+                        bell.copy(dayOfWeek = day.value).toEntity(profileId)
+                    },
+                )
+            }
+        }
     }
 
     /** Нельзя удалить звонок, пока на него ссылается хотя бы один урок. */
-    suspend fun deleteBellTime(shift: Shift, number: Int): Boolean = withContext(ioDispatcher) {
+    suspend fun deleteBellTime(
+        shift: Shift,
+        number: Int,
+        dayOfWeek: Int = BellTime.ALL_DAYS,
+    ): Boolean = withContext(ioDispatcher) {
         val profileId = activeProfileId()
-        val usedInWeekly = dao.countLessonsUsingBell(profileId, shift.name, number) > 0
+        val usedInWeekly = if (dayOfWeek == BellTime.ALL_DAYS) {
+            dao.countLessonsUsingBell(profileId, shift.name, number) > 0
+        } else {
+            dao.getLessons(profileId).any {
+                it.dayOfWeek == dayOfWeek && it.shift == shift.name && it.number == number
+            }
+        }
         val usedInOverrides = dao.getOverrides(profileId).any { entity ->
             ScheduleCodec.decodeLessons(entity.customLessonsJson).any {
                 it.shift == shift.name && it.number == number
@@ -440,7 +531,7 @@ class TimetableRepository(
             }
         }
         if (usedInWeekly || usedInOverrides || usedInTemplates) return@withContext false
-        dao.deleteBellTime(profileId, shift.name, number)
+        dao.deleteBellTime(profileId, shift.name, number, dayOfWeek)
         true
     }
 
@@ -569,10 +660,10 @@ class TimetableRepository(
     suspend fun saveTemplate(name: String, dayOfWeek: DayOfWeek) = withContext(ioDispatcher) {
         val profileId = activeProfileId()
         val weekday = dao.getWeekdays(profileId).firstOrNull { it.dayOfWeek == dayOfWeek.value }
-        val bells = bellMap(dao.getBellTimes(profileId))
+        val bells = dao.getBellTimes(profileId).mapNotNull { it.toDomain() }
         val teacherMap = teacherMap(dao.getTeachers(profileId))
         val lessons = dao.getLessonsForDay(profileId, dayOfWeek.value)
-            .map { it.toDto(bells, teacherMap) }
+            .map { it.toDto(bells, teacherMap, dayOfWeek.value) }
         dao.upsertTemplate(
             TemplateEntity(
                 id = UUID.randomUUID().toString(),
@@ -728,8 +819,8 @@ class TimetableRepository(
         val profiles = dao.getProfiles()
         val allBells = dao.getAllBellTimes()
         val allTeachers = dao.getAllTeachers()
-        val bellMaps = profiles.associate { profile ->
-            profile.id to bellMap(allBells.filter { it.profileId == profile.id })
+        val bellTimes = profiles.associate { profile ->
+            profile.id to allBells.filter { it.profileId == profile.id }.mapNotNull { it.toDomain() }
         }
         val teacherMaps = profiles.associate { profile ->
             profile.id to teacherMap(allTeachers.filter { it.profileId == profile.id })
@@ -740,35 +831,36 @@ class TimetableRepository(
             BackupWeekdayDto(it.dayOfWeek, it.isDayOff, it.profileId)
         }
         val lessons = dao.getAllLessons().map {
-            val bells = bellMaps[it.profileId].orEmpty()
+            val bells = bellTimes[it.profileId].orEmpty()
             val teachers = teacherMaps[it.profileId].orEmpty()
-            BackupLessonDto(it.dayOfWeek, it.toDto(bells, teachers), it.profileId)
+            BackupLessonDto(it.dayOfWeek, it.toDto(bells, teachers, it.dayOfWeek), it.profileId)
         }
         val holidays = dao.getAllHolidays().map {
             BackupHolidayDto(it.id, it.title, it.startEpochDay, it.endEpochDay, it.profileId)
         }
         val overrides = dao.getAllOverrides().map {
-            val bells = bellMaps[it.profileId].orEmpty()
+            val bells = bellTimes[it.profileId].orEmpty()
             val teachers = teacherMaps[it.profileId].orEmpty()
+            val date = LocalDate.ofEpochDay(it.dateEpochDay)
             BackupOverrideDto(
                 dateEpochDay = it.dateEpochDay,
                 kind = it.kind,
                 note = it.note,
                 canceledLessonIds = it.canceledLessonIds.split(',').filter(String::isNotBlank),
                 customLessons = ScheduleCodec.decodeLessons(it.customLessonsJson)
-                    .map { dto -> dto.toDomain(bells, teachers).toDto() },
+                    .map { dto -> dto.toDomain(bells, teachers, date.dayOfWeek.value).toDto() },
                 profileId = it.profileId,
             )
         }
         val templates = dao.getAllTemplates().map {
-            val bells = bellMaps[it.profileId].orEmpty()
+            val bells = bellTimes[it.profileId].orEmpty()
             val teachers = teacherMaps[it.profileId].orEmpty()
             BackupTemplateDto(
                 id = it.id,
                 name = it.name,
                 isDayOff = it.isDayOff,
                 lessons = ScheduleCodec.decodeLessons(it.lessonsJson)
-                    .map { dto -> dto.toDomain(bells, teachers).toDto() },
+                    .map { dto -> dto.toDomain(bells, teachers, null).toDto() },
                 createdAtEpochMillis = it.createdAtEpochMillis,
                 profileId = it.profileId,
             )
@@ -776,12 +868,19 @@ class TimetableRepository(
 
         ScheduleCodec.encode(
             ScheduleBackup(
-                schemaVersion = 3,
+                schemaVersion = 4,
                 exportedAtEpochMillis = System.currentTimeMillis(),
                 weekdays = weekdays,
                 lessons = lessons,
                 bellTimes = allBells.map {
-                    BellTimeDto(it.shift, it.number, it.startMinute, it.endMinute, it.profileId)
+                    BellTimeDto(
+                        shift = it.shift,
+                        number = it.number,
+                        startMinute = it.startMinute,
+                        endMinute = it.endMinute,
+                        profileId = it.profileId,
+                        dayOfWeek = it.dayOfWeek,
+                    )
                 },
                 holidays = holidays,
                 overrides = overrides,
@@ -854,10 +953,10 @@ class TimetableRepository(
                 }
         }
         val allBells = bellDtos.map {
-            BellTimeEntity(it.profileId, it.shift, it.number, it.startMinute, it.endMinute)
+            BellTimeEntity(it.profileId, it.shift, it.number, it.startMinute, it.endMinute, it.dayOfWeek)
         }
         val bellsByProfile = profileIds.associateWith { profileId ->
-            bellMap(allBells.filter { it.profileId == profileId })
+            allBells.filter { it.profileId == profileId }.mapNotNull { it.toDomain() }
         }
 
         db.withTransaction {
@@ -901,6 +1000,7 @@ class TimetableRepository(
             )
             backup.overrides.forEach { item ->
                 val bells = bellsByProfile[item.profileId].orEmpty()
+                val dayOfWeek = LocalDate.ofEpochDay(item.dateEpochDay).dayOfWeek.value
                 dao.upsertOverride(
                     DateOverrideEntity(
                         profileId = item.profileId,
@@ -909,7 +1009,7 @@ class TimetableRepository(
                         note = item.note,
                         canceledLessonIds = item.canceledLessonIds.joinToString(","),
                         customLessonsJson = ScheduleCodec.encodeLessons(
-                            item.customLessons.map { it.toDomain(bells, emptyMap()).toDto() },
+                            item.customLessons.map { it.toDomain(bells, emptyMap(), dayOfWeek).toDto() },
                         ),
                     ),
                 )
@@ -931,7 +1031,7 @@ class TimetableRepository(
                         name = it.name,
                         isDayOff = it.isDayOff,
                         lessonsJson = ScheduleCodec.encodeLessons(
-                            it.lessons.map { lesson -> lesson.toDomain(bells, emptyMap()).toDto() },
+                            it.lessons.map { lesson -> lesson.toDomain(bells, emptyMap(), null).toDto() },
                         ),
                         createdAtEpochMillis = it.createdAtEpochMillis,
                     )
@@ -992,7 +1092,7 @@ class TimetableRepository(
         teachers: List<TeacherEntity>,
         homework: List<HomeworkEntity>,
     ): Timetable {
-        val bellByKey = bellMap(bells)
+        val bellTimes = bells.mapNotNull { it.toDomain() }
         val teachersBySubject = teacherMap(teachers)
         val lessonsByDay = lessons.groupBy { it.dayOfWeek }
         val daySchedules = DayOfWeek.values().associateWith { dayOfWeek ->
@@ -1001,7 +1101,7 @@ class TimetableRepository(
                 dayOfWeek = dayOfWeek,
                 isDayOff = weekday?.isDayOff ?: true,
                 lessons = lessonsByDay[dayOfWeek.value].orEmpty()
-                    .map { it.toDomain(bellByKey, teachersBySubject) },
+                    .map { it.toDomain(bellTimes, teachersBySubject, dayOfWeek.value) },
             )
         }
         val holidayRanges = holidays.map {
@@ -1024,7 +1124,7 @@ class TimetableRepository(
                     .filter(String::isNotBlank)
                     .toSet(),
                 lessons = ScheduleCodec.decodeLessons(entity.customLessonsJson)
-                    .map { it.toDomain(bellByKey, teachersBySubject) },
+                    .map { it.toDomain(bellTimes, teachersBySubject, date.dayOfWeek.value) },
             )
         }
         return Timetable(
@@ -1038,8 +1138,8 @@ class TimetableRepository(
             weekAStartMonday = meta?.weekAAnchorEpochDay
                 ?.let(LocalDate::ofEpochDay)
                 ?: LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),
-            bellTimes = bells.mapNotNull { it.toDomain() }
-                .sortedWith(compareBy({ it.shift.ordinal }, { it.number })),
+            bellTimes = bellTimes
+                .sortedWith(compareBy({ it.shift.ordinal }, { it.number }, { it.dayOfWeek })),
             profileId = profileId,
             homework = homework.map { it.toDomain() },
         )
@@ -1139,7 +1239,7 @@ class TimetableRepository(
 
     private fun toTemplate(
         entity: TemplateEntity,
-        bells: Map<Pair<Shift, Int>, BellTime>,
+        bells: List<BellTime>,
         teachers: Map<String, Teacher>,
     ): DayTemplate =
         DayTemplate(
@@ -1147,15 +1247,12 @@ class TimetableRepository(
             name = entity.name,
             isDayOff = entity.isDayOff,
             lessons = ScheduleCodec.decodeLessons(entity.lessonsJson)
-                .map { it.toDomain(bells, teachers) },
+                .map { it.toDomain(bells, teachers, null) },
             createdAtEpochMillis = entity.createdAtEpochMillis,
         )
 
     private fun String.appendCsv(value: String): String =
         (split(',').filter(String::isNotBlank) + value).distinct().joinToString(",")
-
-    private fun bellMap(entities: List<BellTimeEntity>): Map<Pair<Shift, Int>, BellTime> =
-        entities.mapNotNull { it.toDomain() }.associateBy { it.shift to it.number }
 
     private fun teacherMap(entities: List<TeacherEntity>): Map<String, Teacher> =
         entities.associate { it.subject.trim().lowercase() to it.toDomain() }
@@ -1187,12 +1284,12 @@ class TimetableRepository(
 
     private fun BellTimeEntity.toDomain(): BellTime? {
         val shift = runCatching { Shift.valueOf(shift) }.getOrNull() ?: return null
-        val bell = BellTime(number, startMinute, endMinute, shift)
+        val bell = BellTime(number, startMinute, endMinute, shift, dayOfWeek)
         return bell.takeIf { it.isValid }
     }
 
     private fun BellTime.toEntity(profileId: String): BellTimeEntity =
-        BellTimeEntity(profileId, shift.name, number, startMinute, endMinute)
+        BellTimeEntity(profileId, shift.name, number, startMinute, endMinute, dayOfWeek)
 
     private fun Lesson.toEntity(profileId: String, day: DayOfWeek): LessonEntity = LessonEntity(
         id = id,
@@ -1205,8 +1302,12 @@ class TimetableRepository(
         parity = parity.name,
     )
 
-    private fun resolve(content: Lesson, bells: Map<Pair<Shift, Int>, BellTime>): Lesson {
-        val bell = bells[content.shift to content.number]
+    private fun resolve(
+        content: Lesson,
+        bells: List<BellTime>,
+        dayOfWeek: Int?,
+    ): Lesson {
+        val bell = resolveBellTime(bells, content.shift, content.number, dayOfWeek)
             ?: BellTime(content.number, 8 * 60, 8 * 60 + 45, content.shift)
         return content.copy(
             startMinute = bell.startMinute,
@@ -1215,8 +1316,9 @@ class TimetableRepository(
     }
 
     private fun LessonEntity.toDomain(
-        bells: Map<Pair<Shift, Int>, BellTime>,
+        bells: List<BellTime>,
         teachers: Map<String, Teacher>,
+        dayOfWeek: Int?,
     ): Lesson {
         val shift = runCatching { Shift.valueOf(shift) }.getOrDefault(Shift.FIRST)
         return resolve(
@@ -1232,6 +1334,7 @@ class TimetableRepository(
                     .getOrDefault(WeekParity.EVERY),
             ),
             bells,
+            dayOfWeek,
         ).withTeacher(teachers)
     }
 
@@ -1247,13 +1350,15 @@ class TimetableRepository(
     )
 
     private fun LessonEntity.toDto(
-        bells: Map<Pair<Shift, Int>, BellTime>,
+        bells: List<BellTime>,
         teachers: Map<String, Teacher>,
-    ): LessonDto = toDomain(bells, teachers).toDto()
+        dayOfWeek: Int?,
+    ): LessonDto = toDomain(bells, teachers, dayOfWeek).toDto()
 
     private fun LessonDto.toDomain(
-        bells: Map<Pair<Shift, Int>, BellTime>,
+        bells: List<BellTime>,
         teachers: Map<String, Teacher>,
+        dayOfWeek: Int?,
     ): Lesson {
         val shift = runCatching { Shift.valueOf(shift) }.getOrDefault(Shift.FIRST)
         return resolve(
@@ -1269,6 +1374,7 @@ class TimetableRepository(
                     .getOrDefault(WeekParity.EVERY),
             ),
             bells,
+            dayOfWeek,
         ).withTeacher(teachers)
     }
 

@@ -68,6 +68,29 @@ class ScheduleBackupTest {
     }
 
     @Test
+    fun `day specific bells survive backup round trip`() {
+        val value = backup.copy(
+            bellTimes = listOf(
+                BellTimeDto("FIRST", 1, 480, 525),
+                BellTimeDto("FIRST", 1, 480, 510, dayOfWeek = 1),
+            ),
+        )
+        val decoded = ScheduleCodec.decode(ScheduleCodec.encode(value))
+        assertEquals(value, decoded)
+        assertEquals(-1, decoded.bellTimes[0].dayOfWeek)
+        assertEquals(1, decoded.bellTimes[1].dayOfWeek)
+    }
+
+    @Test
+    fun `legacy schema without bell day decodes as all days`() {
+        val raw = ScheduleCodec.encode(backup.copy(schemaVersion = 3))
+            .replace("\"dayOfWeek\": -1,", "")
+        val decoded = ScheduleCodec.decode(raw)
+        assertEquals(3, decoded.schemaVersion)
+        assertEquals(-1, decoded.bellTimes.single().dayOfWeek)
+    }
+
+    @Test
     fun `legacy schema without bells is still readable`() {
         val legacy = backup.copy(schemaVersion = 1, bellTimes = emptyList())
         val decoded = ScheduleCodec.decode(ScheduleCodec.encode(legacy))

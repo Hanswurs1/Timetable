@@ -118,9 +118,12 @@
     <string name="editor_add_lesson">Добавить урок</string>
     <string name="editor_copy_day">Скопировать день</string>
     <string name="editor_bells_title">Звонки</string>
-    <string name="editor_bells_hint">Время уроков задаётся звонками. Изменение звонка применяется ко всем дням этой смены.</string>
+    <string name="editor_bells_hint">Время уроков задаётся звонками. Для разных дней можно задать своё время; «Все дни» — общее время для оставшихся дней.</string>
     <string name="editor_bells_empty">Звонков пока нет. Добавьте первый.</string>
-    <string name="editor_bell_row">Урок %1$d</string>
+    <string name="editor_bell_row_days">Урок %1$d · %2$s</string>
+    <string name="editor_bell_days">Дни недели</string>
+    <string name="editor_bell_all_days">Все дни</string>
+    <string name="editor_bell_no_days">Выберите хотя бы один день.</string>
     <string name="editor_bell_add">Добавить звонок</string>
     <string name="editor_bell_edit_title">Изменить звонок</string>
     <string name="editor_bell_new_title">Новый звонок</string>

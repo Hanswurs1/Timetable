@@ -63,6 +63,7 @@ import ru.school.timetable.domain.model.Lesson
 import ru.school.timetable.domain.model.ScheduleProfile
 import ru.school.timetable.domain.model.Shift
 import ru.school.timetable.domain.model.WeekParity
+import ru.school.timetable.domain.model.resolveBellTime
 import ru.school.timetable.ui.MainViewModel
 import ru.school.timetable.ui.components.LessonContentDialog
 import ru.school.timetable.ui.components.SectionCard
@@ -108,7 +109,11 @@ fun EditorScreen(
         .sortedWith(compareBy({ it.number }, { it.startMinute }))
     val bells = snapshot.bellTimes
         .filter { it.shift == snapshot.activeShift }
-        .sortedBy { it.number }
+        .sortedWith(compareBy({ it.number }, { it.dayOfWeek }))
+    val resolvedBells = bells.map { it.number }.distinct().sorted()
+        .mapNotNull { number ->
+            resolveBellTime(bells, snapshot.activeShift, number, selectedDay.value)
+        }
 
     var editingLesson by remember { mutableStateOf<Lesson?>(null) }
     var deletingLesson by remember { mutableStateOf<Lesson?>(null) }
@@ -132,7 +137,7 @@ fun EditorScreen(
     }
 
     val startNewLesson: (Int) -> Unit = { number ->
-        val bell = bells.firstOrNull { it.number == number }
+        val bell = resolveBellTime(bells, snapshot.activeShift, number, selectedDay.value)
         val start = bell?.startMinute ?: defaultStartMinute(snapshot.activeShift, number)
         editingLesson = Lesson(
             id = UUID.randomUUID().toString(),
@@ -360,7 +365,7 @@ fun EditorScreen(
             }
         }
 
-        val emptyBells = bells.filter { bell -> lessons.none { it.number == bell.number } }
+        val emptyBells = resolvedBells.filter { bell -> lessons.none { it.number == bell.number } }
         if (emptyBells.isNotEmpty()) {
             SectionCard(title = stringResource(R.string.editor_quick_add_title)) {
                 Text(
@@ -412,13 +417,22 @@ fun EditorScreen(
                 )
             } else {
                 bells.forEach { bell ->
+                    val dayLabel = if (bell.dayOfWeek == BellTime.ALL_DAYS) {
+                        stringResource(R.string.editor_bell_all_days)
+                    } else {
+                        weekdays.getOrElse(bell.dayOfWeek - 1) { bell.dayOfWeek.toString() }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = stringResource(R.string.editor_bell_row, bell.number),
+                                text = stringResource(
+                                    R.string.editor_bell_row_days,
+                                    bell.number,
+                                    dayLabel,
+                                ),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -438,7 +452,7 @@ fun EditorScreen(
             OutlinedButton(
                 onClick = { addingBell = true },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = bells.size < 20,
+                enabled = bells.map { it.number }.distinct().size < 20,
             ) {
                 Text(stringResource(R.string.editor_bell_add))
             }
@@ -516,6 +530,7 @@ fun EditorScreen(
             existing = lessons,
             bells = bells,
             shift = snapshot.activeShift,
+            dayOfWeek = selectedDay.value,
             onDismiss = { editingLesson = null },
             onSave = { updated ->
                 viewModel.saveLesson(selectedDay, updated)
@@ -618,11 +633,12 @@ fun EditorScreen(
         BellTimeDialog(
             initial = bell,
             existing = bells,
+            weekdays = weekdays,
             isNew = false,
             minuteStep = if (settings.minuteStepFive) 5 else 1,
             onDismiss = { editingBell = null },
-            onSave = { updated ->
-                viewModel.saveBellTime(updated)
+            onSave = { updated, days ->
+                viewModel.saveBellTime(updated, days, bell.dayOfWeek)
                 editingBell = null
                 showMessage(msgBellSaved)
             },
@@ -642,11 +658,12 @@ fun EditorScreen(
                 shift = snapshot.activeShift,
             ),
             existing = bells,
+            weekdays = weekdays,
             isNew = true,
             minuteStep = if (settings.minuteStepFive) 5 else 1,
             onDismiss = { addingBell = false },
-            onSave = { updated ->
-                viewModel.saveBellTime(updated)
+            onSave = { updated, days ->
+                viewModel.saveBellTime(updated, days)
                 addingBell = false
                 showMessage(msgBellSaved)
             },
@@ -735,20 +752,56 @@ private fun LessonEditorRow(
 private fun BellTimeDialog(
     initial: BellTime,
     existing: List<BellTime>,
+    weekdays: Array<String>,
     isNew: Boolean,
     minuteStep: Int,
     onDismiss: () -> Unit,
-    onSave: (BellTime) -> Unit,
+    onSave: (BellTime, Set<DayOfWeek>) -> Unit,
 ) {
     var numberText by remember(initial) { mutableStateOf(initial.number.toString()) }
     var startMinute by remember(initial) { mutableIntStateOf(initial.startMinute) }
     var endMinute by remember(initial) { mutableIntStateOf(initial.endMinute) }
+    var allDays by remember(initial) {
+        mutableStateOf(initial.dayOfWeek == BellTime.ALL_DAYS)
+    }
+    var selectedDays by remember(initial) {
+        mutableStateOf(
+            if (initial.dayOfWeek == BellTime.ALL_DAYS) {
+                emptySet()
+            } else {
+                setOfNotNull(DayOfWeek.entries.firstOrNull { it.value == initial.dayOfWeek })
+            },
+        )
+    }
     var timeTarget by remember { mutableStateOf<TimeTarget?>(null) }
 
     val number = numberText.toIntOrNull()?.coerceIn(1, 20) ?: initial.number
-    val duplicateNumber = isNew && existing.any { it.number == number && it.shift == initial.shift }
+    val duplicateNumber = if (isNew) {
+        existing.any {
+            it.shift == initial.shift &&
+                it.number == number &&
+                if (allDays) {
+                    // Общий звонок может дополнять дневные: они точнее.
+                    it.dayOfWeek == BellTime.ALL_DAYS
+                } else {
+                    it.dayOfWeek != BellTime.ALL_DAYS &&
+                        selectedDays.any { day -> day.value == it.dayOfWeek }
+                }
+        }
+    } else {
+        // При правке нельзя молча перезаписать другой существующий звонок
+        // этого же номера: его нужно редактировать отдельной строкой.
+        !allDays && existing.any {
+            it.shift == initial.shift &&
+                it.number == number &&
+                it.dayOfWeek != initial.dayOfWeek &&
+                it.dayOfWeek != BellTime.ALL_DAYS &&
+                selectedDays.any { day -> day.value == it.dayOfWeek }
+        }
+    }
     val invalidRange = endMinute <= startMinute
-    val canSave = !invalidRange && !duplicateNumber
+    val noDays = !allDays && selectedDays.isEmpty()
+    val canSave = !invalidRange && !duplicateNumber && !noDays
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -784,9 +837,48 @@ private fun BellTimeDialog(
                         modifier = Modifier.weight(1f),
                     )
                 }
+                Text(
+                    text = stringResource(R.string.editor_bell_days),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    FilterChip(
+                        selected = allDays,
+                        onClick = {
+                            allDays = true
+                            selectedDays = emptySet()
+                        },
+                        label = { Text(stringResource(R.string.editor_bell_all_days)) },
+                    )
+                    DayOfWeek.entries.forEach { day ->
+                        FilterChip(
+                            selected = !allDays && day in selectedDays,
+                            onClick = {
+                                allDays = false
+                                selectedDays = if (day in selectedDays) {
+                                    selectedDays - day
+                                } else {
+                                    selectedDays + day
+                                }
+                            },
+                            label = {
+                                Text(weekdays.getOrElse(day.value - 1) { day.name.take(2) })
+                            },
+                        )
+                    }
+                }
                 if (invalidRange) {
                     Text(
                         text = stringResource(R.string.editor_invalid_time),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                } else if (noDays) {
+                    Text(
+                        text = stringResource(R.string.editor_bell_no_days),
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -802,12 +894,19 @@ private fun BellTimeDialog(
         confirmButton = {
             TextButton(
                 onClick = {
+                    val days = if (allDays) DayOfWeek.entries.toSet() else selectedDays
                     onSave(
                         initial.copy(
                             number = number,
                             startMinute = startMinute,
                             endMinute = endMinute,
+                            dayOfWeek = if (allDays) {
+                                BellTime.ALL_DAYS
+                            } else {
+                                selectedDays.firstOrNull()?.value ?: BellTime.ALL_DAYS
+                            },
                         ),
+                        days,
                     )
                 },
                 enabled = canSave,
