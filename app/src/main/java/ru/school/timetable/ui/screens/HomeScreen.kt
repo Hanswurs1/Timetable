@@ -293,7 +293,7 @@ private fun HeroCard(state: DayState, now: Instant, timerPreviewMinutes: Int) {
             if (state.phase == Phase.LESSON) {
                 val lesson = state.lesson
                 if (lesson != null) {
-                    LessonPrimaryText(lesson = lesson)
+                    LessonTimingText(lesson = lesson)
                     LinearProgressIndicator(
                         progress = {
                             val total = (state.segmentEnd.toEpochMilli() - state.segmentStart.toEpochMilli())
@@ -406,16 +406,8 @@ private fun placeholderText(state: DayState): String = when (state.phase) {
 }
 
 @Composable
-private fun LessonPrimaryText(lesson: Lesson) {
-    Text(
-        text = if (lesson.title.isBlank()) {
-            stringResource(R.string.lesson_plain, lesson.number)
-        } else {
-            stringResource(R.string.lesson_named, lesson.number, lesson.title)
-        },
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.SemiBold,
-    )
+private fun LessonTimingText(lesson: Lesson) {
+    // Номер и название урока уже показаны в phaseLabel, здесь только время и кабинет.
     val roomSuffix = if (lesson.room.isNotBlank()) {
         " · " + stringResource(R.string.editor_room_short, lesson.room)
     } else {
