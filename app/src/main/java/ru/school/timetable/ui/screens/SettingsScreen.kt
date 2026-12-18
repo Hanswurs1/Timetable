@@ -591,6 +591,11 @@ fun SettingsScreen(
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
             )
+            Text(
+                text = stringResource(R.string.settings_offsets_same_moment),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         SectionCard(title = stringResource(R.string.settings_tools)) {

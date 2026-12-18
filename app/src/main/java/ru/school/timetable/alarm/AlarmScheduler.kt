@@ -30,11 +30,31 @@ data class AlarmPlan(
 )
 
 /**
+ * Конец перемены и начало следующего урока — одна и та же граница, как и
+ * конец урока с началом перемены. Если пользователь включил оба правила с
+ * одинаковым оффсетом, ставить два точных alarm'а и играть два сигнала нельзя:
+ * оставляем одно срабатывание на момент времени. При разных оффсетах времена
+ * различаются, поэтому оба предупреждения сохраняются.
+ */
+internal fun dedupeSignalsByTime(signals: List<PlannedSignal>): List<PlannedSignal> =
+    signals
+        .sortedWith(
+            compareBy<PlannedSignal>(
+                { it.occurrence.time },
+                { it.rule.kind.ordinal },
+                { it.rule.offsetMinutes },
+            ),
+        )
+        .distinctBy { it.occurrence.time }
+
+/**
  * Единственный владелец точных alarm'ов.
  *
  * Инвариант §0: на границу сегмента существует ровно один boundary-PendingIntent,
- * а на каждое включённое правило предупреждения — ровно один signal-PendingIntent.
- * Все операции идемпотентны: cancel по стабильному requestCode + постановка заново.
+ * а на каждое включённое правило предупреждения — не более одного
+ * signal-PendingIntent. Правила, попадающие на один момент, схлопываются в один
+ * alarm (см. dedupeSignalsByTime). Все операции идемпотентны: cancel по
+ * стабильному requestCode + постановка заново.
  */
 class AlarmScheduler(
     private val context: Context,
@@ -62,11 +82,13 @@ class AlarmScheduler(
         val activeWindow = engine.nextActiveWindow(now, zone, padding)
         val boundary = engine.nextNotificationBoundary(now, zone, padding)
         val signalRules = snapshot.settings.signalRules
-        val signals = signalRules.mapIndexedNotNull { index, rule ->
-            engine.nextSignalOccurrence(rule, now, zone)?.let { occurrence ->
-                PlannedSignal(slot = index, rule = rule, occurrence = occurrence)
-            }
-        }
+        val signals = dedupeSignalsByTime(
+            signalRules.mapIndexedNotNull { index, rule ->
+                engine.nextSignalOccurrence(rule, now, zone)?.let { occurrence ->
+                    PlannedSignal(slot = index, rule = rule, occurrence = occurrence)
+                }
+            },
+        )
 
         val fallback = if (snapshot.settings.useMinuteFallback &&
             activeWindow != null && activeWindow.contains(now)

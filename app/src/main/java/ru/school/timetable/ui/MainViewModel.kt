@@ -282,7 +282,12 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
             val result = mutateSchedule("delete profile") {
                 timetableRepository.deleteProfile(profileId)
             }
-            onResult(result.getOrDefault(false))
+            val deleted = result.getOrDefault(false)
+            if (deleted) {
+                runCatching { settingsRepository.removeParallelProfileId(profileId) }
+                    .onFailure { AppLog.w(TAG, "Cleaning parallel profile failed", it) }
+            }
+            onResult(deleted)
         }
     }
 
@@ -417,6 +422,11 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
 
     fun updateTimerPreview(minutes: Int) = viewModelScope.launch {
         settingsRepository.setTimerPreviewMinutes(minutes)
+    }
+
+    /** Дополнительные профили, которые видны на главном вместе с активным. */
+    fun updateParallelProfiles(ids: Set<String>) = viewModelScope.launch {
+        settingsRepository.setParallelProfileIds(ids)
     }
 
     fun updateLessonEndOffsets(values: Set<Int>) = viewModelScope.launch {

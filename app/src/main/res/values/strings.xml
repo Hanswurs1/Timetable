@@ -89,6 +89,11 @@
     <string name="home_next_school_lesson_plain">Первый урок: %1$d-й</string>
     <string name="home_next_school_lesson">Первый урок: %1$d-й · %2$s</string>
     <string name="home_minute_fallback_warning">Включено минутное обновление: это увеличивает число пробуждений и расход батареи. Основной режим — системный Chronometer.</string>
+    <string name="home_parallel_manage">Показывать вместе</string>
+    <string name="home_parallel_manage_count">Вместе: %1$d</string>
+    <string name="home_parallel_title">Показывать вместе</string>
+    <string name="home_parallel_desc">Отметьте расписания, которые будут видны на главном вместе с основным. Звонки и напоминания остаются у активного расписания.</string>
+    <string name="home_parallel_active">основное</string>
 
     <!-- Фазы и отсчёт -->
     <string name="phase_before_school">Скоро начало</string>
@@ -245,6 +250,7 @@
     <string name="settings_break_start_offsets">Начало перемены</string>
     <string name="settings_break_end_offsets">Конец перемены</string>
     <string name="settings_offsets_count">Правил: %1$d. В учебный день — до %2$d срабатываний.</string>
+    <string name="settings_offsets_same_moment">«Конец перемены» и «Начало урока» — один и тот же момент. Если оба правила совпадают по времени, сигнал прозвучит один раз.</string>
     <string name="settings_more">Ещё</string>
     <string name="settings_exceptions">Исключения и каникулы</string>
     <string name="settings_diagnostics">Диагностика</string>
@@ -438,7 +444,7 @@
     <string name="analytics_homework_stats">Выполнено: %1$d · Осталось: %2$d</string>
 
     <string name="settings_profiles">Мои расписания</string>
-    <string name="settings_profiles_desc">Школа, музыкальная школа, репетитор и другие расписания переключаются сверху.</string>
+    <string name="settings_profiles_desc">Школа, музыкальная школа, репетитор и другие расписания переключаются сверху. Кнопка «Показывать вместе» на главном добавляет второе расписание рядом с активным.</string>
     <string name="profile_add">Добавить расписание</string>
     <string name="profile_edit">Изменить расписание</string>
     <string name="profile_name">Название</string>

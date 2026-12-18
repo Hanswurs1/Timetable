@@ -85,6 +85,11 @@
     <string name="home_next_school_lesson_plain">First lesson: %1$d</string>
     <string name="home_next_school_lesson">First lesson: %1$d · %2$s</string>
     <string name="home_minute_fallback_warning">Minute refresh is enabled: this increases wakeups and battery use. The system Chronometer is the default mode.</string>
+    <string name="home_parallel_manage">Show together</string>
+    <string name="home_parallel_manage_count">Together: %1$d</string>
+    <string name="home_parallel_title">Show together</string>
+    <string name="home_parallel_desc">Select schedules to show on the home screen alongside the main one. Alarms and reminders stay with the active schedule.</string>
+    <string name="home_parallel_active">main</string>
 
     <string name="phase_before_school">Starting soon</string>
     <string name="phase_lesson_number">Lesson %1$d in progress</string>
@@ -236,6 +241,7 @@
     <string name="settings_break_start_offsets">Break start</string>
     <string name="settings_break_end_offsets">Break end</string>
     <string name="settings_offsets_count">Rules: %1$d. Up to %2$d triggers per school day.</string>
+    <string name="settings_offsets_same_moment">“Break end” and “Lesson start” are the same moment. If both rules fall at the same time, the signal plays once.</string>
     <string name="settings_more">More</string>
     <string name="settings_exceptions">Exceptions and holidays</string>
     <string name="settings_diagnostics">Diagnostics</string>
@@ -426,7 +432,7 @@
     <string name="analytics_homework_stats">Done: %1$d · Remaining: %2$d</string>
 
     <string name="settings_profiles">My schedules</string>
-    <string name="settings_profiles_desc">School, music school, tutor and other schedules are switched at the top.</string>
+    <string name="settings_profiles_desc">School, music school, tutor and other schedules are switched at the top. The “Show together” button on the home screen adds a second schedule next to the active one.</string>
     <string name="profile_add">Add schedule</string>
     <string name="profile_edit">Edit schedule</string>
     <string name="profile_name">Name</string>

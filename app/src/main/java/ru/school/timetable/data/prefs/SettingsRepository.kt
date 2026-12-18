@@ -46,6 +46,7 @@ class SettingsRepository(private val context: Context) {
         val homeworkReminders = booleanPreferencesKey("homework_reminders")
         val homeworkReminderMinute = intPreferencesKey("homework_reminder_minute")
         val timerPreview = intPreferencesKey("timer_preview_minutes")
+        val parallelProfiles = stringPreferencesKey("parallel_profile_ids")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data
@@ -111,6 +112,31 @@ class SettingsRepository(private val context: Context) {
     suspend fun setTimerPreviewMinutes(value: Int) =
         edit(Keys.timerPreview, value.coerceIn(0, 180))
 
+    /** Профили, показываемые вместе с активным на главном экране. */
+    suspend fun setParallelProfileIds(values: Set<String>) {
+        val normalized = values
+            .map(String::trim)
+            .filter(String::isNotEmpty)
+            .distinct()
+            .sorted()
+            .joinToString(",")
+        edit(Keys.parallelProfiles, normalized)
+    }
+
+    /** Убирает удалённый профиль из списка показываемых вместе. */
+    suspend fun removeParallelProfileId(profileId: String) {
+        context.settingsDataStore.edit { prefs ->
+            val raw = prefs[Keys.parallelProfiles] ?: return@edit
+            val remaining = raw.split(',')
+                .map(String::trim)
+                .filter { it.isNotEmpty() && it != profileId }
+                .distinct()
+                .sorted()
+                .joinToString(",")
+            prefs[Keys.parallelProfiles] = remaining
+        }
+    }
+
     private suspend fun <T> edit(key: Preferences.Key<T>, value: T) {
         context.settingsDataStore.edit { it[key] = value }
     }
@@ -151,6 +177,11 @@ class SettingsRepository(private val context: Context) {
                 .coerceIn(0, 23 * 60 + 59),
             timerPreviewMinutes = (prefs[Keys.timerPreview] ?: 60)
                 .let { if (it < 0) 60 else it.coerceAtMost(180) },
+            parallelProfileIds = (prefs[Keys.parallelProfiles] ?: "")
+                .split(',')
+                .map(String::trim)
+                .filter(String::isNotEmpty)
+                .toSet(),
         )
     }
 

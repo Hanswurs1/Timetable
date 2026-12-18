@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,8 +23,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -101,6 +104,11 @@ fun HomeScreen(
     val snapshot = timetable ?: return
     val engine = remember(snapshot) { ScheduleEngine(snapshot) }
     val state = remember(engine, now) { engine.stateAt(now, zone) }
+    val parallelProfiles = allTimetables.filter { entry ->
+        entry.profile.id != snapshot.profileId &&
+            entry.profile.id in settings.parallelProfileIds
+    }
+    var showParallelDialog by rememberSaveable { mutableStateOf(false) }
 
     val notificationGranted = rememberSystemState { notificationsGranted(context) }
     val exactGranted = rememberSystemState { exactAlarmsGranted(context) }
@@ -127,7 +135,9 @@ fun HomeScreen(
         ProfileSwitcher(
             profiles = profiles,
             activeProfileId = snapshot.profileId,
+            parallelCount = parallelProfiles.size,
             onSelect = viewModel::setActiveProfile,
+            onEditParallel = { showParallelDialog = true },
         )
 
         HeroCard(
@@ -189,6 +199,15 @@ fun HomeScreen(
 
         TodayScheduleCard(state = state, weekdays = weekdays)
 
+        parallelProfiles.forEach { entry ->
+            ParallelProfileCard(
+                profile = entry.profile,
+                timetable = entry.timetable,
+                now = now,
+                zone = zone,
+            )
+        }
+
         WeekPagerCard(
             timetable = snapshot,
             allTimetables = allTimetables,
@@ -218,6 +237,19 @@ fun HomeScreen(
             )
         }
         Spacer(Modifier.height(12.dp))
+    }
+
+    if (showParallelDialog) {
+        ParallelProfilesDialog(
+            profiles = profiles,
+            activeProfileId = snapshot.profileId,
+            selectedIds = settings.parallelProfileIds,
+            onDismiss = { showParallelDialog = false },
+            onConfirm = { ids ->
+                viewModel.updateParallelProfiles(ids)
+                showParallelDialog = false
+            },
+        )
     }
 }
 
@@ -558,32 +590,297 @@ private fun timeRange(lesson: Lesson): String =
 private fun ProfileSwitcher(
     profiles: List<ScheduleProfile>,
     activeProfileId: String,
+    parallelCount: Int,
     onSelect: (String) -> Unit,
+    onEditParallel: () -> Unit,
 ) {
     if (profiles.size <= 1) return
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        profiles.forEach { profile ->
-            FilterChip(
-                selected = profile.id == activeProfileId,
-                onClick = { onSelect(profile.id) },
-                label = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            profiles.forEach { profile ->
+                FilterChip(
+                    selected = profile.id == activeProfileId,
+                    onClick = { onSelect(profile.id) },
+                    label = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .background(Color(profile.colorArgb), CircleShape),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(profile.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    },
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            TextButton(onClick = onEditParallel) {
+                Text(
+                    if (parallelCount == 0) {
+                        stringResource(R.string.home_parallel_manage)
+                    } else {
+                        stringResource(R.string.home_parallel_manage_count, parallelCount)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ParallelProfilesDialog(
+    profiles: List<ScheduleProfile>,
+    activeProfileId: String,
+    selectedIds: Set<String>,
+    onDismiss: () -> Unit,
+    onConfirm: (Set<String>) -> Unit,
+) {
+    var draft by remember(selectedIds, activeProfileId) {
+        mutableStateOf(selectedIds - activeProfileId)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.home_parallel_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.home_parallel_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                profiles.forEach { profile ->
+                    val isActive = profile.id == activeProfileId
+                    val checked = isActive || profile.id in draft
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !isActive) {
+                                draft = if (checked) draft - profile.id else draft + profile.id
+                            }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = checked,
+                            enabled = !isActive,
+                            onCheckedChange = { value ->
+                                draft = if (value) draft + profile.id else draft - profile.id
+                            },
+                        )
                         Box(
                             modifier = Modifier
                                 .size(9.dp)
                                 .background(Color(profile.colorArgb), CircleShape),
                         )
-                        Spacer(Modifier.width(6.dp))
-                        Text(profile.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = profile.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (isActive) {
+                            Text(
+                                text = stringResource(R.string.home_parallel_active),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
-                },
-            )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(draft - activeProfileId) }) {
+                Text(stringResource(R.string.action_done))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun ParallelProfileCard(
+    profile: ScheduleProfile,
+    timetable: Timetable,
+    now: Instant,
+    zone: ZoneId,
+) {
+    val engine = remember(timetable) { ScheduleEngine(timetable) }
+    val state = remember(engine, now) { engine.stateAt(now, zone) }
+    val timerTarget = when (state.phase) {
+        Phase.LESSON, Phase.BREAK, Phase.BEFORE_SCHOOL ->
+            state.segmentEnd.takeIf { it.isAfter(now) }
+
+        else -> null
+    }
+    val statusColor = when (state.phase) {
+        Phase.LESSON, Phase.BREAK, Phase.BEFORE_SCHOOL -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .background(Color(profile.colorArgb), CircleShape),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = profile.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = phaseLabel(state),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = statusColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (timerTarget != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = countdownText(now, timerTarget),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                    )
+                }
+            }
+            if (timerTarget != null) {
+                Text(
+                    text = countdownLabel(state),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (state.lessons.isEmpty()) {
+                Text(
+                    text = when (state.offReason) {
+                        OffReason.WEEKEND -> stringResource(R.string.home_reason_weekend)
+                        OffReason.HOLIDAY -> stringResource(R.string.home_reason_holiday)
+                        OffReason.DATE_EXCEPTION -> stringResource(R.string.home_reason_exception)
+                        OffReason.EMPTY_SCHEDULE, null -> stringResource(R.string.home_reason_empty)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                state.lessons.forEachIndexed { index, lesson ->
+                    CompactLessonRow(
+                        lesson = lesson,
+                        isCurrent = state.phase == Phase.LESSON && state.lessonIndex == index,
+                        isPast = state.phase == Phase.AFTER_SCHOOL ||
+                            (state.lessonIndex ?: -1) > index,
+                    )
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun CompactLessonRow(lesson: Lesson, isCurrent: Boolean, isPast: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                color = if (isCurrent) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    Color.Transparent
+                },
+                shape = MaterialTheme.shapes.small,
+            )
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = lesson.number.toString(),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = if (isCurrent) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            modifier = Modifier.width(20.dp),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = if (lesson.title.isBlank()) {
+                    stringResource(R.string.lesson_plain, lesson.number)
+                } else {
+                    lesson.title
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (isPast) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val details = listOfNotNull(
+                lesson.room.takeIf(String::isNotBlank)
+                    ?.let { stringResource(R.string.editor_room_short, it) },
+                lesson.teacherName.takeIf(String::isNotBlank),
+            ).joinToString(" · ")
+            if (details.isNotEmpty()) {
+                Text(
+                    text = details,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = "${formatMinuteOfDay(lesson.startMinute)}\n${formatMinuteOfDay(lesson.endMinute)}",
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.End,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
