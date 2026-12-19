@@ -50,6 +50,7 @@
     <string name="onboarding_setup_hint">Мы создадим по 7 уроков с понедельника по пятницу. Каждый день можно изменить отдельно.</string>
     <string name="onboarding_permissions_title">Разрешения</string>
     <string name="onboarding_permissions_hint">Без уведомлений приложение продолжит работать, но отсчёт не появится на локскрине. Точные будильники нужны для своевременных звонков; на части прошивок они уже выданы автоматически.</string>
+    <string name="onboarding_notifications_denied_hint">Без уведомлений отсчёт не появится на локскрине. Кнопку настроек можно открыть позже.</string>
     <string name="onboarding_start">Сохранить и начать</string>
     <string name="onboarding_offline_note">Полностью офлайн. Без аккаунтов, аналитики и передачи данных.</string>
 

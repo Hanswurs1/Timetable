@@ -65,15 +65,14 @@ fun OnboardingScreen(viewModel: MainViewModel) {
     var breakDuration by rememberSaveable { mutableIntStateOf(10) }
     var showTimePicker by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    var notificationDenied by rememberSaveable { mutableStateOf(false) }
 
     val notificationGranted = rememberSystemState { notificationsGranted(context) }
     val exactGranted = rememberSystemState { exactAlarmsGranted(context) }
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (!granted) {
-            runCatching { context.startActivity(notificationSettingsIntent(context)) }
-        }
+        notificationDenied = !granted
     }
 
     Surface(color = MaterialTheme.colorScheme.background) {
@@ -188,6 +187,13 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                 ) {
                     Text(stringResource(R.string.permission_notifications_settings))
                 }
+            }
+            if (notificationDenied && !notificationGranted) {
+                Text(
+                    text = stringResource(R.string.onboarding_notifications_denied_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             PermissionCard(
                 title = stringResource(R.string.permission_exact_title),

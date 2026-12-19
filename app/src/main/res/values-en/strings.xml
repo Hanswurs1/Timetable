@@ -48,6 +48,7 @@
     <string name="onboarding_setup_hint">We will create seven lessons from Monday to Friday. Every day can be edited separately.</string>
     <string name="onboarding_permissions_title">Permissions</string>
     <string name="onboarding_permissions_hint">Without notifications the app keeps working, but no countdown is shown on the lock screen. Exact alarms make bells punctual; some devices grant them automatically.</string>
+    <string name="onboarding_notifications_denied_hint">Without notifications the countdown will not appear on the lock screen. You can open notification settings later.</string>
     <string name="onboarding_start">Save and start</string>
     <string name="onboarding_offline_note">Fully offline. No accounts, analytics, or data sharing.</string>
 
