@@ -1,7 +1,9 @@
 package ru.school.timetable
 
 import android.app.Application
+import android.content.ComponentCallbacks
 import android.content.Context
+import android.content.res.Configuration
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +60,13 @@ class TimetableApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppLocale.applyDefault(this)
+        registerComponentCallbacks(object : ComponentCallbacks {
+            override fun onConfigurationChanged(newConfig: Configuration) {
+                AppLocale.invalidateCache()
+            }
+
+            override fun onLowMemory() = Unit
+        })
         container = AppContainer(this)
         NotificationChannels.ensure(this)
         // Планирование здесь намеренно НЕ выполняется. Процесс может стартовать

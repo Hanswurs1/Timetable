@@ -19,6 +19,10 @@ object AppLocale {
     @Volatile
     private var cached: AppLanguage? = null
 
+    fun invalidateCache() {
+        cached = null
+    }
+
     fun read(context: Context): AppLanguage {
         cached?.let { return it }
         val stored = context.applicationContext
