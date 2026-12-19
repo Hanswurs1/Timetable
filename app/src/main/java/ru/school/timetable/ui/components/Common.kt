@@ -275,17 +275,22 @@ fun WheelTimePicker(
     minuteStep: Int,
     onHourChange: (Int) -> Unit,
     onMinuteChange: (Int) -> Unit,
+    allowEndOfDay: Boolean = false,
 ) {
     val step = minuteStep.coerceIn(1, 30)
     val minutes = remember(step) { (0 until 60 step step).toList() }
+    val hours = remember(allowEndOfDay) { (0..if (allowEndOfDay) 24 else 23).toList() }
+    val safeHour = hour.coerceIn(0, hours.last())
+    val endOfDay = allowEndOfDay && safeHour == 24
+    val safeMinute = if (endOfDay) 0 else minute
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Wheel(
-            values = (0..23).toList(),
-            selected = hour.coerceIn(0, 23),
+            values = hours,
+            selected = safeHour,
             onChange = onHourChange,
             unit = stringResource(R.string.unit_hours_short),
         )
@@ -296,10 +301,12 @@ fun WheelTimePicker(
         )
         Wheel(
             values = minutes,
-            selected = (minute - minute % step).coerceIn(minutes.first(), minutes.last()),
+            selected = (safeMinute - safeMinute % step)
+                .coerceIn(minutes.first(), minutes.last()),
             onChange = onMinuteChange,
             unit = stringResource(R.string.unit_minutes_short),
             formatter = { String.format(Locale.ROOT, "%02d", it) },
+            enabled = !endOfDay,
         )
     }
 }
@@ -311,9 +318,11 @@ private fun Wheel(
     onChange: (Int) -> Unit,
     unit: String,
     formatter: (Int) -> String = { it.toString() },
+    enabled: Boolean = true,
 ) {
     val valuesState = rememberUpdatedState(values)
     val changeState = rememberUpdatedState(onChange)
+    val enabledState = rememberUpdatedState(enabled)
     val selectedIndex = values.indexOf(selected).coerceAtLeast(0)
     val labels = remember(values) { values.map(formatter).toTypedArray() }
 
@@ -331,8 +340,12 @@ private fun Wheel(
                     wrapSelectorWheel = true
                     descendantFocusability = NumberPicker.FOCUS_BLOCK_DESCENDANTS
                     value = selectedIndex
+                    isEnabled = enabled
+                    alpha = if (enabled) 1f else 0.38f
                     setOnValueChangedListener { _, _, newValue ->
-                        valuesState.value.getOrNull(newValue)?.let(changeState.value)
+                        if (enabledState.value) {
+                            valuesState.value.getOrNull(newValue)?.let(changeState.value)
+                        }
                     }
                 }
             },
@@ -344,6 +357,13 @@ private fun Wheel(
                 val safeIndex = values.indexOf(selected).coerceAtLeast(0)
                 if (picker.value != safeIndex) {
                     picker.value = safeIndex
+                }
+                if (picker.isEnabled != enabled) {
+                    picker.isEnabled = enabled
+                }
+                val targetAlpha = if (enabled) 1f else 0.38f
+                if (picker.alpha != targetAlpha) {
+                    picker.alpha = targetAlpha
                 }
             },
         )
@@ -362,8 +382,9 @@ fun TimePickerDialog(
     minuteStep: Int,
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit,
+    allowEndOfDay: Boolean = false,
 ) {
-    val safeInitial = initialMinuteOfDay.coerceIn(0, 1439)
+    val safeInitial = initialMinuteOfDay.coerceIn(0, if (allowEndOfDay) 1440 else 1439)
     var hour by remember { mutableIntStateOf(safeInitial / 60) }
     var minute by remember { mutableIntStateOf(safeInitial % 60) }
     AlertDialog(
@@ -374,12 +395,22 @@ fun TimePickerDialog(
                 hour = hour,
                 minute = minute,
                 minuteStep = minuteStep,
-                onHourChange = { hour = it },
-                onMinuteChange = { minute = it },
+                onHourChange = { newHour ->
+                    hour = newHour.coerceIn(0, if (allowEndOfDay) 24 else 23)
+                    if (hour == 24) minute = 0
+                },
+                onMinuteChange = { newMinute ->
+                    if (hour != 24) minute = newMinute
+                },
+                allowEndOfDay = allowEndOfDay,
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(hour * 60 + minute) }) {
+            TextButton(
+                onClick = {
+                    onConfirm(if (hour == 24) 24 * 60 else hour * 60 + minute)
+                },
+            ) {
                 Text(stringResource(R.string.action_done))
             }
         },

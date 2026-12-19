@@ -933,6 +933,7 @@ private fun BellTimeDialog(
                 }
                 timeTarget = null
             },
+            allowEndOfDay = target == TimeTarget.END,
         )
     }
 }
