@@ -46,8 +46,9 @@ fun AnalyticsScreen(viewModel: MainViewModel) {
     val parity = engine.parityFor(today)
 
     val days = remember(snapshot, parity) {
-        DayOfWeek.values().map { day ->
+        DayOfWeek.values().mapNotNull { day ->
             val schedule: DaySchedule = snapshot.day(day)
+            if (schedule.isDayOff) return@mapNotNull null
             val lessons = schedule.lessons.filter { lesson ->
                 lesson.shift == snapshot.activeShift &&
                     (lesson.parity == WeekParity.EVERY || lesson.parity == parity)
