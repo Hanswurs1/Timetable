@@ -15,6 +15,8 @@ import java.time.ZonedDateTime
  * Используется setAndAllowWhileIdle: точность не нужна, а расход пробуждений
  * остаётся в бюджете (не более одного раза в день). Дополнительные расписания
  * не создают отдельных alarm'ов — их задания входят в то же уведомление.
+ * Alarm ставится только когда есть что показать: несданные задания на сегодня
+ * или завтра у активного либо выбранных дополнительных профилей.
  */
 class HomeworkReminderScheduler(
     private val context: Context,
@@ -37,9 +39,7 @@ class HomeworkReminderScheduler(
             includeParallel = settings.parallelHomeworkRemindersEnabled,
         ).any { profile ->
             profile.homework.any {
-                !it.done &&
-                    !it.dueDate.isAfter(today.plusDays(1)) &&
-                    !it.dueDate.isBefore(today.minusDays(1))
+                !it.done && (it.dueDate == today || it.dueDate == today.plusDays(1))
             }
         }
         if (!settings.homeworkRemindersEnabled || !hasUpcoming) {
