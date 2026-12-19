@@ -966,6 +966,20 @@ class TimetableRepository(
         val backup = ScheduleCodec.decode(raw)
         require(backup.weekdays.all { it.dayOfWeek in 1..7 }) { "Invalid weekday in backup" }
         require(backup.lessons.all { it.dayOfWeek in 1..7 }) { "Invalid lesson day in backup" }
+        require(backup.lessons.all { it.lesson.number in 1..20 }) {
+            "Invalid lesson number in backup"
+        }
+        require(backup.holidays.all { it.endEpochDay >= it.startEpochDay }) {
+            "Invalid holiday range in backup"
+        }
+        val validDateRange = -1_000_000L..1_000_000L
+        require(
+            backup.overrides.all { it.dateEpochDay in validDateRange } &&
+                backup.homework.all {
+                    it.dateEpochDay in validDateRange && it.dueEpochDay in validDateRange
+                } &&
+                backup.notes.all { it.dateEpochDay in validDateRange },
+        ) { "Invalid date in backup" }
 
         val profileDtos = backup.profiles.ifEmpty {
             listOf(BackupProfileDto(DEFAULT_PROFILE_ID, DEFAULT_PROFILE_NAME, DEFAULT_PROFILE_COLOR, 0))
