@@ -504,8 +504,17 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
                     ?.atZone(ZoneId.systemDefault())
                     ?.toLocalDate()
             val lessonCount = schoolDate?.let { engine.effectiveDay(it).lessons.size } ?: 0
-            val rules = snapshot.settings.signalRules.size
-            val estimate = if (lessonCount == 0) 0 else lessonCount * (2 + rules) + 2
+            val settings = snapshot.settings
+            val rules = settings.signalRules.size
+            // Совпадающие моменты схлопываются dedupeSignalsByTime в один сигнал:
+            // LESSON_START(x) и BREAK_END(x), а также LESSON_END(x) и BREAK_START(x)
+            // при одинаковом оффсете не дают двух пробуждений. Вычитаем такие пары.
+            val effectiveRules = (
+                rules -
+                    settings.lessonStartOffsets.intersect(settings.breakEndOffsets).size -
+                    settings.lessonEndOffsets.intersect(settings.breakStartOffsets).size
+                ).coerceAtLeast(0)
+            val estimate = if (lessonCount == 0) 0 else lessonCount * (2 + effectiveRules) + 2
             DiagnosticsUiData(
                 snapshot = snapshot,
                 plan = plan,
