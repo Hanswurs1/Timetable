@@ -39,6 +39,7 @@ class TimetableService : Service() {
     private val operationMutex = Mutex()
     private lateinit var container: AppContainer
     private var foregroundStarted = false
+    private var stopping = false
 
     override fun onCreate() {
         super.onCreate()
@@ -73,6 +74,7 @@ class TimetableService : Service() {
             foregroundStarted = true
         }
 
+        stopping = false
         scope.launch {
             operationMutex.withLock {
                 handle(action, signalKind, signalOffset)
@@ -82,6 +84,7 @@ class TimetableService : Service() {
     }
 
     private suspend fun handle(action: String, signalKind: String?, signalOffset: Int) {
+        if (stopping) return
         try {
             val snapshot = container.snapshotRepository.load()
             val engine = snapshot.engine()
@@ -176,6 +179,7 @@ class TimetableService : Service() {
         }.getOrDefault(false)
 
     private fun stopLiveAndSelf() {
+        stopping = true
         foregroundStarted = false
         container.notificationPublisher.cancelLive()
         runCatching {
