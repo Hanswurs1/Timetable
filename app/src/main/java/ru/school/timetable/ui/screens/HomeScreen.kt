@@ -205,6 +205,7 @@ fun HomeScreen(
                 timetable = entry.timetable,
                 now = now,
                 zone = zone,
+                timerPreviewMinutes = settings.timerPreviewMinutes,
             )
         }
 
@@ -722,12 +723,17 @@ private fun ParallelProfileCard(
     timetable: Timetable,
     now: Instant,
     zone: ZoneId,
+    timerPreviewMinutes: Int,
 ) {
     val engine = remember(timetable) { ScheduleEngine(timetable) }
     val state = remember(engine, now) { engine.stateAt(now, zone) }
     val timerTarget = when (state.phase) {
-        Phase.LESSON, Phase.BREAK, Phase.BEFORE_SCHOOL ->
+        Phase.LESSON, Phase.BREAK ->
             state.segmentEnd.takeIf { it.isAfter(now) }
+
+        Phase.BEFORE_SCHOOL -> state.segmentEnd.takeIf {
+            it.isAfter(now) && timerIsVisible(now, it, timerPreviewMinutes)
+        }
 
         else -> null
     }
