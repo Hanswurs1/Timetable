@@ -6,7 +6,7 @@
 Приложение не запрашивает доступ в интернет, не содержит рекламы и не
 отправляет данные за пределы устройства.
 
-- Версия: 1.3.0 (`versionCode 6`)
+- Версия: 1.4.0 (`versionCode 7`)
 - Package: `ru.school.timetable`
 - minSdk: 26 (Android 8.0)
 - compileSdk / targetSdk: 36
