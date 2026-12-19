@@ -413,10 +413,6 @@ class TimetableRepository(
         if (lessonIds.isNotEmpty()) dao.deleteLessons(lessonIds.toList())
     }
 
-    suspend fun restoreLesson(dayOfWeek: DayOfWeek, lesson: Lesson) = withContext(ioDispatcher) {
-        dao.upsertLesson(lesson.toEntity(activeProfileId(), dayOfWeek))
-    }
-
     /**
      * Меняет уроки местами. Номер урока определяет звонок, поэтому достаточно
      * обменять номера: время и порядок в дне подтянутся автоматически.

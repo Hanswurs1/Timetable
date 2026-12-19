@@ -240,6 +240,9 @@ class ScheduleEngine(private val timetable: Timetable) {
      * Ближайшая смена сегмента для уведомления. Полночь намеренно пропускается:
      * ночью не нужно будить процесс, достаточно обновить уведомление на старте
      * активного окна следующего учебного дня.
+     *
+     * Задействован только тестами ядра (ScheduleEngineTest), оставлен как
+     * публичное API ScheduleEngine для проверки переходов состояния.
      */
     fun nextTransition(instant: Instant, zone: ZoneId): Transition? {
         val state = stateAt(instant, zone)
