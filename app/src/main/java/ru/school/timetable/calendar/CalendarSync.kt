@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
+import ru.school.timetable.R
+import ru.school.timetable.data.prefs.localized
 import ru.school.timetable.domain.ScheduleEngine
 import ru.school.timetable.domain.model.Timetable
 import java.time.LocalDate
@@ -50,6 +52,7 @@ object CalendarSync {
         val engine = ScheduleEngine(timetable)
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now()
+        val localized = context.localized()
         var created = 0
         for (offset in 0 until days.coerceIn(1, 60)) {
             val date = today.plusDays(offset.toLong())
@@ -75,7 +78,12 @@ object CalendarSync {
                     }
                     if (lesson.room.isNotBlank()) {
                         if (isNotEmpty()) append(" · ")
-                        append("каб. ").append(lesson.room)
+                        append(
+                            localized.getString(
+                                R.string.notif_lesson_details_room,
+                                lesson.room,
+                            ),
+                        )
                     }
                     if (isNotEmpty()) append("\n")
                     append(MARKER)
