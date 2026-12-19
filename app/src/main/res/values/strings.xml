@@ -92,7 +92,7 @@
     <string name="home_parallel_manage">Показывать вместе</string>
     <string name="home_parallel_manage_count">Вместе: %1$d</string>
     <string name="home_parallel_title">Показывать вместе</string>
-    <string name="home_parallel_desc">Отметьте расписания, которые будут видны на главном вместе с основным. Звонки и напоминания остаются у активного расписания.</string>
+    <string name="home_parallel_desc">Отметьте расписания, которые будут видны на главном вместе с основным. Звонки остаются у активного расписания, а домашние задания дополнительных можно добавить в ежедневное напоминание в настройках.</string>
     <string name="home_parallel_active">основное</string>
 
     <!-- Фазы и отсчёт -->
@@ -444,7 +444,7 @@
     <string name="analytics_homework_stats">Выполнено: %1$d · Осталось: %2$d</string>
 
     <string name="settings_profiles">Мои расписания</string>
-    <string name="settings_profiles_desc">Школа, музыкальная школа, репетитор и другие расписания переключаются сверху. Кнопка «Показывать вместе» на главном добавляет второе расписание рядом с активным.</string>
+    <string name="settings_profiles_desc">Школа, музыкальная школа, репетитор и другие расписания переключаются сверху. Кнопка «Показывать вместе» на главном добавляет расписание рядом с активным; его домашние задания можно включить в ежедневное напоминание в настройках.</string>
     <string name="profile_add">Добавить расписание</string>
     <string name="profile_edit">Изменить расписание</string>
     <string name="profile_name">Название</string>
@@ -454,6 +454,8 @@
     <string name="profile_cannot_delete">Нельзя удалить последнее расписание.</string>
     <string name="settings_homework_reminders">Напоминать о домашних заданиях</string>
     <string name="settings_homework_reminders_desc">Одно уведомление в день, если есть несданные задания на сегодня или завтра.</string>
+    <string name="settings_homework_parallel_reminders">Напоминать для дополнительных расписаний</string>
+    <string name="settings_homework_parallel_reminders_desc">Добавлять задания отмеченных дополнительных расписаний в то же ежедневное уведомление. Работает, только когда дополнительные расписания выбраны.</string>
     <string name="settings_homework_reminder_time">Время напоминания</string>
     <string name="settings_tools">Инструменты</string>
     <string name="settings_teachers">Словарь преподавателей</string>
@@ -512,6 +514,8 @@
     <string name="homework_notification_title">Домашние задания</string>
     <string name="homework_notification_text">Сегодня сдать: %1$d · Завтра: %2$d</string>
     <string name="homework_notification_line">%1$s — %2$s</string>
+    <string name="homework_notification_line_profile">%1$s · %2$s — %3$s</string>
+    <string name="homework_notification_profile_count">%1$s: %2$d/%3$d</string>
 
     <string name="week_previous">Предыдущая неделя</string>
     <string name="week_next">Следующая неделя</string>

@@ -56,6 +56,15 @@ data class ProfileTimetable(
     val timetable: Timetable,
 )
 
+/** Домашние задания профиля для ежедневного напоминания. */
+data class ReminderProfileHomework(
+    val profileId: String,
+    val profileName: String,
+    val sortOrder: Int,
+    val isActive: Boolean,
+    val homework: List<Homework>,
+)
+
 private const val DEFAULT_PROFILE_ID = "main"
 private const val DEFAULT_PROFILE_NAME = "Школа"
 private const val DEFAULT_PROFILE_COLOR = 0xFF2E5BFF.toInt()
@@ -207,6 +216,34 @@ class TimetableRepository(
             homework = dao.getHomework(pid),
         )
     }
+
+    /**
+     * Домашние задания активного и выбранных параллельных расписаний.
+     * Читает все ДЗ одним запросом и группирует в памяти, без запроса на
+     * каждый профиль. Активный профиль всегда первый, остальные — по sortOrder.
+     */
+    suspend fun reminderProfiles(parallelProfileIds: Set<String>): List<ReminderProfileHomework> =
+        withContext(ioDispatcher) {
+            val profiles = dao.getProfiles()
+            val meta = dao.getMeta()
+            val activeId = meta?.activeProfileId
+                ?.takeIf { id -> id.isNotBlank() && profiles.any { it.id == id } }
+                ?: profiles.firstOrNull()?.id
+            val homeworkByProfile = dao.getAllHomework().groupBy { it.profileId }
+            val active = profiles.firstOrNull { it.id == activeId }
+            val parallel = profiles
+                .filter { it.id != activeId && it.id in parallelProfileIds }
+                .sortedBy { it.sortOrder }
+            (listOfNotNull(active) + parallel).map { profile ->
+                ReminderProfileHomework(
+                    profileId = profile.id,
+                    profileName = profile.name,
+                    sortOrder = profile.sortOrder,
+                    isActive = profile.id == activeId,
+                    homework = homeworkByProfile[profile.id].orEmpty().map { it.toDomain() },
+                )
+            }
+        }
 
     suspend fun setActiveProfile(profileId: String) = withContext(ioDispatcher) {
         if (dao.getProfiles().none { it.id == profileId }) return@withContext

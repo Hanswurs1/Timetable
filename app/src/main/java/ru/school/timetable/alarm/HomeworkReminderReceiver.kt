@@ -20,7 +20,6 @@ import ru.school.timetable.R
 import ru.school.timetable.TimetableApp
 import ru.school.timetable.core.AppLog
 import ru.school.timetable.data.prefs.localized
-import ru.school.timetable.domain.model.Homework
 import ru.school.timetable.notifications.NotificationChannels
 import java.time.LocalDate
 
@@ -37,13 +36,42 @@ class HomeworkReminderReceiver : BroadcastReceiver() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         scope.launch {
             try {
-                val snapshot = app.container.snapshotRepository.load()
-                if (snapshot.settings.homeworkRemindersEnabled) {
+                val settings = app.container.settingsRepository.snapshot()
+                if (settings.homeworkRemindersEnabled) {
+                    val profiles = app.container.timetableRepository
+                        .reminderProfiles(settings.parallelProfileIds)
                     val today = LocalDate.now()
-                    val upcoming = snapshot.timetable.homework.filter {
-                        !it.done && !it.dueDate.isBefore(today) && !it.dueDate.isAfter(today.plusDays(1))
-                    }
-                    if (upcoming.isNotEmpty()) publish(context, upcoming, today)
+                    val localized = context.localized()
+                    val content = buildHomeworkReminderContent(
+                        profiles = profiles,
+                        today = today,
+                        includeParallel = settings.parallelHomeworkRemindersEnabled,
+                        formatLine = { profileName, subject, title ->
+                            if (profileName == null) {
+                                localized.getString(
+                                    R.string.homework_notification_line,
+                                    subject,
+                                    title,
+                                )
+                            } else {
+                                localized.getString(
+                                    R.string.homework_notification_line_profile,
+                                    profileName,
+                                    subject,
+                                    title,
+                                )
+                            }
+                        },
+                        formatProfileCounter = { profileName, dueToday, dueTomorrow ->
+                            localized.getString(
+                                R.string.homework_notification_profile_count,
+                                profileName,
+                                dueToday,
+                                dueTomorrow,
+                            )
+                        },
+                    )
+                    if (content != null) publish(context, localized, content)
                 }
                 app.container.homeworkReminderScheduler.schedule()
             } catch (error: Throwable) {
@@ -56,22 +84,31 @@ class HomeworkReminderReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun publish(context: Context, items: List<Homework>, today: LocalDate) {
+    private fun publish(
+        context: Context,
+        localized: Context,
+        content: HomeworkReminderContent,
+    ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
             return
         }
-        val dueToday = items.count { it.dueDate == today }
-        val dueTomorrow = items.count { it.dueDate.isAfter(today) }
-        val localized = context.localized()
-        val details = items
-            .sortedBy { it.dueDate }
-            .take(6)
-            .joinToString("\n") { item ->
-                localized.getString(R.string.homework_notification_line, item.subject, item.title)
+        val details = content.lines.joinToString("\n")
+        val contentText = buildString {
+            append(
+                localized.getString(
+                    R.string.homework_notification_text,
+                    content.dueToday,
+                    content.dueTomorrow,
+                ),
+            )
+            if (content.profileCounters.isNotEmpty()) {
+                append(" · ")
+                append(content.profileCounters.joinToString(" · "))
             }
+        }
         val contentIntent = PendingIntent.getActivity(
             context,
             3200,
@@ -83,9 +120,7 @@ class HomeworkReminderReceiver : BroadcastReceiver() {
         val notification = Notification.Builder(context, NotificationChannels.HOMEWORK_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(localized.getString(R.string.homework_notification_title))
-            .setContentText(
-                localized.getString(R.string.homework_notification_text, dueToday, dueTomorrow),
-            )
+            .setContentText(contentText)
             .setStyle(Notification.BigTextStyle().bigText(details))
             .setContentIntent(contentIntent)
             .setAutoCancel(true)

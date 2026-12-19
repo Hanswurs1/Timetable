@@ -33,6 +33,8 @@ data class AppSettings(
     val homeworkRemindersEnabled: Boolean = true,
     /** Время напоминания в минутах от полуночи. */
     val homeworkReminderMinutes: Int = 18 * 60,
+    /** Включать задания отмеченных дополнительных расписаний в то же напоминание. */
+    val parallelHomeworkRemindersEnabled: Boolean = true,
     /**
      * За сколько минут до первого урока показывать крупный отсчёт.
      * 0 — показывать всегда (sentinel, чтобы не добавлять отдельный флаг).

@@ -286,6 +286,7 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
             if (deleted) {
                 runCatching { settingsRepository.removeParallelProfileId(profileId) }
                     .onFailure { AppLog.w(TAG, "Cleaning parallel profile failed", it) }
+                rescheduleHomeworkReminder()
             }
             onResult(deleted)
         }
@@ -293,16 +294,19 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
 
     fun saveHomework(item: Homework) = viewModelScope.launch {
         runCatching { timetableRepository.saveHomework(item) }
+            .onSuccess { rescheduleHomeworkReminder() }
             .onFailure { AppLog.w(TAG, "Saving homework failed", it) }
     }
 
     fun setHomeworkDone(id: String, done: Boolean) = viewModelScope.launch {
         runCatching { timetableRepository.setHomeworkDone(id, done) }
+            .onSuccess { rescheduleHomeworkReminder() }
             .onFailure { AppLog.w(TAG, "Updating homework failed", it) }
     }
 
     fun deleteHomework(id: String) = viewModelScope.launch {
         runCatching { timetableRepository.deleteHomework(id) }
+            .onSuccess { rescheduleHomeworkReminder() }
             .onFailure { AppLog.w(TAG, "Deleting homework failed", it) }
     }
 
@@ -427,6 +431,7 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
     /** Дополнительные профили, которые видны на главном вместе с активным. */
     fun updateParallelProfiles(ids: Set<String>) = viewModelScope.launch {
         settingsRepository.setParallelProfileIds(ids)
+        rescheduleHomeworkReminder()
     }
 
     fun updateLessonEndOffsets(values: Set<Int>) = viewModelScope.launch {
@@ -477,6 +482,16 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
     fun updateHomeworkReminderMinutes(minutes: Int) = viewModelScope.launch {
         settingsRepository.setHomeworkReminderMinutes(minutes)
         container.homeworkReminderScheduler.schedule()
+    }
+
+    fun updateParallelHomeworkReminders(value: Boolean) = viewModelScope.launch {
+        settingsRepository.setParallelHomeworkRemindersEnabled(value)
+        rescheduleHomeworkReminder()
+    }
+
+    private suspend fun rescheduleHomeworkReminder() {
+        runCatching { container.homeworkReminderScheduler.schedule() }
+            .onFailure { AppLog.w(TAG, "Rescheduling homework reminder failed", it) }
     }
 
     suspend fun buildDiagnostics(now: Instant = Instant.now()): DiagnosticsUiData =

@@ -409,6 +409,12 @@ fun SettingsScreen(
                 onCheckedChange = viewModel::updateHomeworkReminders,
             )
             if (settings.homeworkRemindersEnabled) {
+                LabeledSwitch(
+                    title = stringResource(R.string.settings_homework_parallel_reminders),
+                    subtitle = stringResource(R.string.settings_homework_parallel_reminders_desc),
+                    checked = settings.parallelHomeworkRemindersEnabled,
+                    onCheckedChange = viewModel::updateParallelHomeworkReminders,
+                )
                 Text(
                     text = stringResource(R.string.settings_homework_reminder_time),
                     style = MaterialTheme.typography.bodyLarge,

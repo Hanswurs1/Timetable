@@ -4,7 +4,8 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import ru.school.timetable.core.SnapshotRepository
+import ru.school.timetable.data.TimetableRepository
+import ru.school.timetable.data.prefs.SettingsRepository
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -12,11 +13,13 @@ import java.time.ZonedDateTime
 /**
  * Один небудильниковый alarm в сутки для напоминания о домашних заданиях.
  * Используется setAndAllowWhileIdle: точность не нужна, а расход пробуждений
- * остаётся в бюджете (не более одного раза в день).
+ * остаётся в бюджете (не более одного раза в день). Дополнительные расписания
+ * не создают отдельных alarm'ов — их задания входят в то же уведомление.
  */
 class HomeworkReminderScheduler(
     private val context: Context,
-    private val snapshotRepository: SnapshotRepository,
+    private val settingsRepository: SettingsRepository,
+    private val timetableRepository: TimetableRepository,
 ) {
     fun cancel() {
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
@@ -26,16 +29,24 @@ class HomeworkReminderScheduler(
     }
 
     suspend fun schedule() {
-        val snapshot = snapshotRepository.load()
+        val settings = settingsRepository.snapshot()
         val today = LocalDate.now()
-        val active = snapshot.timetable.homework.filter {
-            !it.done && !it.dueDate.isAfter(today.plusDays(1)) && !it.dueDate.isBefore(today.minusDays(1))
+        val profiles = timetableRepository.reminderProfiles(settings.parallelProfileIds)
+        val hasUpcoming = orderedReminderProfiles(
+            profiles = profiles,
+            includeParallel = settings.parallelHomeworkRemindersEnabled,
+        ).any { profile ->
+            profile.homework.any {
+                !it.done &&
+                    !it.dueDate.isAfter(today.plusDays(1)) &&
+                    !it.dueDate.isBefore(today.minusDays(1))
+            }
         }
-        if (!snapshot.settings.homeworkRemindersEnabled || active.isEmpty()) {
+        if (!settings.homeworkRemindersEnabled || !hasUpcoming) {
             cancel()
             return
         }
-        val minutes = snapshot.settings.homeworkReminderMinutes
+        val minutes = settings.homeworkReminderMinutes
         val zone = ZoneId.systemDefault()
         val now = ZonedDateTime.now(zone)
         var target = now.toLocalDate()

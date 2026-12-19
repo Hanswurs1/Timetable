@@ -43,7 +43,11 @@ class AppContainer(context: Context) {
         factory = notificationFactory,
     )
     val alarmScheduler = AlarmScheduler(appContext, snapshotRepository)
-    val homeworkReminderScheduler = HomeworkReminderScheduler(appContext, snapshotRepository)
+    val homeworkReminderScheduler = HomeworkReminderScheduler(
+        appContext,
+        settingsRepository,
+        timetableRepository,
+    )
     val signalPlayer = SignalPlayer(appContext)
 }
 

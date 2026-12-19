@@ -45,6 +45,7 @@ class SettingsRepository(private val context: Context) {
         val duration = intPreferencesKey("signal_duration")
         val homeworkReminders = booleanPreferencesKey("homework_reminders")
         val homeworkReminderMinute = intPreferencesKey("homework_reminder_minute")
+        val parallelHomeworkReminders = booleanPreferencesKey("homework_parallel_reminders")
         val timerPreview = intPreferencesKey("timer_preview_minutes")
         val parallelProfiles = stringPreferencesKey("parallel_profile_ids")
     }
@@ -107,6 +108,9 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setHomeworkReminderMinutes(value: Int) =
         edit(Keys.homeworkReminderMinute, value.coerceIn(0, 23 * 60 + 59))
+
+    suspend fun setParallelHomeworkRemindersEnabled(value: Boolean) =
+        edit(Keys.parallelHomeworkReminders, value)
 
     /** 0 — показывать отсчёт всегда; остальные значения задают порог в минутах. */
     suspend fun setTimerPreviewMinutes(value: Int) =
@@ -175,6 +179,7 @@ class SettingsRepository(private val context: Context) {
             homeworkRemindersEnabled = prefs[Keys.homeworkReminders] ?: true,
             homeworkReminderMinutes = (prefs[Keys.homeworkReminderMinute] ?: 18 * 60)
                 .coerceIn(0, 23 * 60 + 59),
+            parallelHomeworkRemindersEnabled = prefs[Keys.parallelHomeworkReminders] ?: true,
             timerPreviewMinutes = (prefs[Keys.timerPreview] ?: 60)
                 .let { if (it < 0) 60 else it.coerceAtMost(180) },
             parallelProfileIds = (prefs[Keys.parallelProfiles] ?: "")

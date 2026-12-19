@@ -71,6 +71,11 @@ class AppSettingsTest {
     }
 
     @Test
+    fun `parallel homework reminders default to enabled`() {
+        assertTrue(AppSettings().parallelHomeworkRemindersEnabled)
+    }
+
+    @Test
     fun `signal duration is hard capped at ten seconds`() {
         assertEquals(1, AppSettings(signalDurationSeconds = -10).effectiveSignalDurationSeconds)
         assertEquals(10, AppSettings(signalDurationSeconds = 99).effectiveSignalDurationSeconds)
