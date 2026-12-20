@@ -42,7 +42,7 @@ fun AnalyticsScreen(viewModel: MainViewModel) {
     val weekdays = stringArrayResource(R.array.weekdays_short)
     val snapshot = timetable ?: return
     val engine = remember(snapshot) { ScheduleEngine(snapshot) }
-    val today = remember { LocalDate.now() }
+    val today = LocalDate.now()
     val parity = engine.parityFor(today)
 
     val days = remember(snapshot, parity) {

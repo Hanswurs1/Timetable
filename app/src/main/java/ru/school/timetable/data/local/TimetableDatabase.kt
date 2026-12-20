@@ -60,7 +60,7 @@ abstract class TimetableDatabase : RoomDatabase() {
                     db.execSQL(
                         "INSERT OR REPLACE INTO `bell_times` " +
                             "(`shift`, `number`, `startMinute`, `endMinute`) VALUES (?, ?, ?, ?)",
-                        arrayOf(key.first, key.second, best.first, best.second),
+                        arrayOf<Any>(key.first, key.second, best.first, best.second),
                     )
                 }
 

@@ -66,7 +66,7 @@ fun HomeworkScreen(
 ) {
     val timetable by viewModel.timetable.collectAsStateWithLifecycle()
     val homework by viewModel.homework.collectAsStateWithLifecycle()
-    val today = remember { LocalDate.now() }
+    val today = LocalDate.now()
     var editing by remember { mutableStateOf<Homework?>(null) }
     var deleting by remember { mutableStateOf<Homework?>(null) }
     val msgSaved = stringResource(R.string.message_homework_saved)
@@ -253,19 +253,22 @@ private fun HomeworkRow(
 }
 
 @Composable
-private fun dueLabel(item: Homework, today: LocalDate): String = when {
-    item.dueDate == today -> stringResource(R.string.homework_due_today)
-    item.dueDate == today.plusDays(1) -> stringResource(R.string.homework_due_tomorrow)
-    item.dueDate.isBefore(today) -> stringResource(
-        R.string.homework_overdue_days,
-        ChronoUnit.DAYS.between(item.dueDate, today).toInt().coerceAtLeast(1),
-    )
-    else -> stringResource(
-        R.string.homework_due_on,
-        item.dueDate.format(
-            DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault()),
-        ),
-    )
+private fun dueLabel(item: Homework, today: LocalDate): String {
+    val dateFormatter = remember {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())
+    }
+    return when {
+        item.dueDate == today -> stringResource(R.string.homework_due_today)
+        item.dueDate == today.plusDays(1) -> stringResource(R.string.homework_due_tomorrow)
+        item.dueDate.isBefore(today) -> stringResource(
+            R.string.homework_overdue_days,
+            ChronoUnit.DAYS.between(item.dueDate, today).toInt().coerceAtLeast(1),
+        )
+        else -> stringResource(
+            R.string.homework_due_on,
+            item.dueDate.format(dateFormatter),
+        )
+    }
 }
 
 @Composable

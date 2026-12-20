@@ -22,7 +22,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -70,6 +69,9 @@ fun DiagnosticsScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val dateFormatter = remember {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(Locale.getDefault())
+    }
     val notificationGranted = rememberSystemState { notificationsGranted(context) }
     val exactGranted = rememberSystemState { exactAlarmsGranted(context) }
     val batteryIgnored = rememberSystemState { batteryOptimizationIgnored(context) }
@@ -269,7 +271,7 @@ fun DiagnosticsScreen(
                     )
                     DiagnosticLine(
                         label = stringResource(R.string.diagnostics_next_boundary),
-                        value = snapshot.plan.boundaryAt?.let(::formatDateTime)
+                        value = snapshot.plan.boundaryAt?.let { formatDateTime(it, dateFormatter) }
                             ?: stringResource(R.string.diagnostics_none),
                     )
                     val window = snapshot.plan.activeWindow
@@ -278,7 +280,8 @@ fun DiagnosticsScreen(
                         value = if (window == null) {
                             stringResource(R.string.diagnostics_none)
                         } else {
-                            "${formatDateTime(window.start)} – ${formatDateTime(window.end)}"
+                            "${formatDateTime(window.start, dateFormatter)} – " +
+                                formatDateTime(window.end, dateFormatter)
                         },
                     )
                     DiagnosticLine(
@@ -320,7 +323,7 @@ fun DiagnosticsScreen(
                                     kind,
                                     planned.rule.offsetMinutes,
                                 ),
-                                value = formatDateTime(planned.occurrence.time),
+                                value = formatDateTime(planned.occurrence.time, dateFormatter),
                             )
                         }
                     }
@@ -422,10 +425,8 @@ private fun DiagnosticLine(label: String, value: String) {
     }
 }
 
-private fun formatDateTime(instant: Instant): String {
+private fun formatDateTime(instant: Instant, formatter: DateTimeFormatter): String {
     val zone = ZoneId.systemDefault()
     val date = instant.atZone(zone).toLocalDate()
-    val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
-        .withLocale(Locale.getDefault())
     return "${date.format(formatter)} ${formatClock(instant)}"
 }

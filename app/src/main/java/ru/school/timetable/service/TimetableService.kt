@@ -1,5 +1,6 @@
 package ru.school.timetable.service
 
+import android.app.Notification
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -20,6 +21,7 @@ import ru.school.timetable.TimetableApp
 import ru.school.timetable.alarm.AlarmContract
 import ru.school.timetable.core.AppLog
 import ru.school.timetable.data.prefs.AppSettings
+import ru.school.timetable.data.prefs.SignalMode
 import ru.school.timetable.domain.model.SignalKind
 import ru.school.timetable.notifications.NotificationContract
 import java.time.Instant
@@ -141,7 +143,7 @@ class TimetableService : Service() {
     }
 
     private suspend fun playSignal(settings: AppSettings) {
-        if (settings.signalMode == ru.school.timetable.data.prefs.SignalMode.SILENT ||
+        if (settings.signalMode == SignalMode.SILENT ||
             !container.signalPlayer.willPlay(settings)
         ) {
             return
@@ -161,7 +163,7 @@ class TimetableService : Service() {
         }
     }
 
-    private fun showForeground(notification: android.app.Notification): Boolean =
+    private fun showForeground(notification: Notification): Boolean =
         runCatching {
             val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE

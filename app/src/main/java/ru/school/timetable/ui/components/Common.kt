@@ -81,6 +81,7 @@ fun formatClock(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): String
 fun formatMinuteOfDay(minuteOfDay: Int): String =
     String.format(Locale.ROOT, "%02d:%02d", minuteOfDay / 60, minuteOfDay % 60)
 
+@Composable
 fun countdownText(now: Instant, end: Instant): String {
     val total = Duration.between(now, end).seconds.coerceAtLeast(0)
     val days = total / 86_400
@@ -88,20 +89,10 @@ fun countdownText(now: Instant, end: Instant): String {
     val minutes = (total % 3_600) / 60
     val seconds = total % 60
     return when {
-        days > 0 -> String.format(Locale.ROOT, "%d д %02d:%02d:%02d", days, hours, minutes, seconds)
+        days > 0 -> stringResource(R.string.countdown_days, days) + " " +
+            String.format(Locale.ROOT, "%02d:%02d:%02d", hours, minutes, seconds)
         hours > 0 -> String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
         else -> String.format(Locale.ROOT, "%02d:%02d", minutes, seconds)
-    }
-}
-
-fun durationMinutesText(minutes: Int): String {
-    val safe = minutes.coerceAtLeast(0)
-    val hours = safe / 60
-    val rest = safe % 60
-    return when {
-        hours > 0 && rest > 0 -> "$hours ч $rest мин"
-        hours > 0 -> "$hours ч"
-        else -> "$rest мин"
     }
 }
 

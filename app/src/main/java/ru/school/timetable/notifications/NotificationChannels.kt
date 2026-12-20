@@ -1,5 +1,6 @@
 package ru.school.timetable.notifications
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -26,7 +27,7 @@ object NotificationChannels {
             setSound(null, null)
             enableVibration(false)
             enableLights(false)
-            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             setShowBadge(false)
             setBypassDnd(false)
         }
@@ -39,7 +40,7 @@ object NotificationChannels {
         ).apply {
             description = localized.getString(R.string.channel_homework_description)
             enableVibration(true)
-            lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
+            lockscreenVisibility = Notification.VISIBILITY_PRIVATE
             setShowBadge(true)
         }
         manager.createNotificationChannel(homework)

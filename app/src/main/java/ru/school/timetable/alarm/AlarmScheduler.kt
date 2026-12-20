@@ -8,6 +8,7 @@ import android.os.Build
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ru.school.timetable.MainActivity
+import ru.school.timetable.core.AppSnapshot
 import ru.school.timetable.core.SnapshotRepository
 import ru.school.timetable.domain.model.ActiveWindow
 import ru.school.timetable.domain.model.SignalOccurrence
@@ -75,7 +76,7 @@ class AlarmScheduler(
     suspend fun plan(now: Instant = Instant.now()): AlarmPlan =
         buildPlan(now, snapshotRepository.load())
 
-    private fun buildPlan(now: Instant, snapshot: ru.school.timetable.core.AppSnapshot): AlarmPlan {
+    private fun buildPlan(now: Instant, snapshot: AppSnapshot): AlarmPlan {
         val engine = snapshot.engine()
         val zone = ZoneId.systemDefault()
         val padding = snapshot.settings.effectiveWindowPaddingMinutes

@@ -108,6 +108,7 @@
     <string name="phase_holiday_named">Каникулы · %1$s</string>
     <string name="phase_no_lessons">Занятий нет</string>
     <string name="countdown_before_school">До первого звонка</string>
+    <string name="countdown_days">%1$d д</string>
     <string name="countdown_lesson">До конца урока</string>
     <string name="countdown_break">До конца перемены</string>
     <string name="countdown_next_school">До следующего учебного дня</string>
@@ -364,7 +365,6 @@
     <string name="notes_title">Заметки</string>
     <string name="teachers_title">Преподаватели</string>
     <string name="analytics_title">Аналитика нагрузки</string>
-    <string name="action_share">Поделиться</string>
     <string name="action_move_up">Выше</string>
     <string name="action_move_down">Ниже</string>
     <string name="action_swap">Поменять</string>
@@ -394,8 +394,6 @@
     <string name="homework_due_tomorrow">Завтра</string>
     <string name="homework_overdue_days">Просрочено на %1$d дн.</string>
     <string name="homework_due_on">До %1$s</string>
-    <string name="homework_done">Выполнено</string>
-    <string name="homework_pending">Не выполнено</string>
     <string name="homework_delete_title">Удалить задание?</string>
     <string name="homework_delete_text">«%1$s» будет удалено.</string>
     <string name="kind_task">Задание</string>
@@ -434,7 +432,6 @@
     <string name="analytics_weekly_hours">Всего за неделю: %1$s</string>
     <string name="analytics_busiest_day">Самый загруженный день: %1$s</string>
     <string name="analytics_no_data">Нет уроков для расчёта.</string>
-    <string name="analytics_lesson_count">%1$d уроков</string>
     <string name="analytics_hours">%1$d ч %2$d мин</string>
     <string name="analytics_homework_title">Домашние задания</string>
     <string name="analytics_homework_stats">Выполнено: %1$d · Осталось: %2$d</string>
@@ -512,7 +509,5 @@
     <string name="homework_notification_profile_count">%1$s: %2$d/%3$d</string>
 
     <string name="week_parity_every">все недели</string>
-    <string name="week_parity_a">неделя A</string>
-    <string name="week_parity_b">неделя B</string>
 
 </resources>

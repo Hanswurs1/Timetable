@@ -61,6 +61,9 @@ fun NotesScreen(
     var deleting by remember { mutableStateOf<LessonNote?>(null) }
     val msgSaved = stringResource(R.string.message_note_saved)
     val msgDeleted = stringResource(R.string.message_note_deleted)
+    val dateFormatter = remember {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())
+    }
     val subjects = remember(timetable) {
         timetable?.days?.values
             ?.flatMap { it.lessons }
@@ -108,10 +111,7 @@ fun NotesScreen(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = note.date.format(
-                            DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-                                .withLocale(Locale.getDefault()),
-                        ),
+                        text = note.date.format(dateFormatter),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -192,6 +192,9 @@ private fun NoteDialog(
     var date by remember(initial.id) { mutableStateOf(initial.date) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val canSave = subject.isNotBlank() && text.isNotBlank()
+    val dateFormatter = remember {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -231,10 +234,7 @@ private fun NoteDialog(
                 ) {
                     Text(
                         stringResource(R.string.note_date) + ": " +
-                            date.format(
-                                DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-                                    .withLocale(Locale.getDefault()),
-                            ),
+                            date.format(dateFormatter),
                     )
                 }
                 OutlinedTextField(

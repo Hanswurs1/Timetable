@@ -8,10 +8,10 @@ package ru.school.timetable.ui.screens
 import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -45,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -81,7 +82,6 @@ import ru.school.timetable.ui.components.batteryOptimizationIgnored
 import ru.school.timetable.ui.components.batteryOptimizationIntent
 import ru.school.timetable.ui.components.dndAccessIntent
 import ru.school.timetable.ui.components.rememberSystemState
-import java.time.LocalTime
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -757,7 +757,7 @@ private fun ProfileDialog(
     onSave: (ScheduleProfile) -> Unit,
 ) {
     var name by remember(initial.id) { mutableStateOf(initial.name) }
-    var color by remember(initial.id) { mutableStateOf(initial.colorArgb) }
+    var color by remember(initial.id) { mutableIntStateOf(initial.colorArgb) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -855,7 +855,7 @@ private fun accentLabel(accent: AccentChoice): Int = when (accent) {
     AccentChoice.ROSE -> R.string.accent_rose
 }
 
-private fun ringtoneTitle(context: android.content.Context, rawUri: String?): String {
+private fun ringtoneTitle(context: Context, rawUri: String?): String {
     if (rawUri == null) return context.getString(R.string.settings_ringtone_default)
     val uri = runCatching { Uri.parse(rawUri) }.getOrNull() ?: return rawUri
     return runCatching {

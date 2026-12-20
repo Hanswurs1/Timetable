@@ -12,6 +12,7 @@ import ru.school.timetable.domain.ScheduleEngine
 import ru.school.timetable.domain.model.Timetable
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 /**
@@ -60,13 +61,13 @@ object CalendarSync {
                 .filter { it.shift == timetable.activeShift }
                 .filter { it.title.isNotBlank() }
             for (lesson in lessons) {
-                val start = LocalDateTime.of(date, java.time.LocalTime.MIN)
+                val start = LocalDateTime.of(date, LocalTime.MIN)
                     .plusMinutes(lesson.startMinute.toLong())
                     .atZone(zone)
                 val end = if (lesson.endMinute >= 1440) {
-                    LocalDateTime.of(date.plusDays(1), java.time.LocalTime.MIN).atZone(zone)
+                    LocalDateTime.of(date.plusDays(1), LocalTime.MIN).atZone(zone)
                 } else {
-                    LocalDateTime.of(date, java.time.LocalTime.MIN)
+                    LocalDateTime.of(date, LocalTime.MIN)
                         .plusMinutes(lesson.endMinute.toLong())
                         .atZone(zone)
                 }

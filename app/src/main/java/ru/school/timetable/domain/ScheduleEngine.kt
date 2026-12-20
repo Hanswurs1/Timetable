@@ -21,7 +21,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
-import kotlin.math.floor
 
 /**
  * Чистое ядро расписания. Не зависит от Android.

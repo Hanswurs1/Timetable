@@ -31,7 +31,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -101,12 +100,17 @@ fun HomeScreen(
     val now by rememberNow()
     val context = LocalContext.current
     val zone = remember { ZoneId.systemDefault() }
+    val fullDateFormatter = remember {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())
+    }
     val snapshot = timetable ?: return
     val engine = remember(snapshot) { ScheduleEngine(snapshot) }
     val state = remember(engine, now) { engine.stateAt(now, zone) }
-    val parallelProfiles = allTimetables.filter { entry ->
-        entry.profile.id != snapshot.profileId &&
-            entry.profile.id in settings.parallelProfileIds
+    val parallelProfiles = remember(allTimetables, snapshot.profileId, settings.parallelProfileIds) {
+        allTimetables.filter { entry ->
+            entry.profile.id != snapshot.profileId &&
+                entry.profile.id in settings.parallelProfileIds
+        }
     }
     var showParallelDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -125,9 +129,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            text = state.date.format(
-                DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault()),
-            ),
+            text = state.date.format(fullDateFormatter),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -212,6 +214,7 @@ fun HomeScreen(
         WeekPagerCard(
             timetable = snapshot,
             allTimetables = allTimetables,
+            today = state.date,
         )
 
         if (state.kind != DayKind.SCHOOL_DAY || state.phase == Phase.AFTER_SCHOOL) {
@@ -559,12 +562,15 @@ private fun NextSchoolCard(state: DayState, weekdays: Array<String>) {
     val date = state.nextLessonDate ?: return
     val start = state.nextSchoolStart ?: return
     val lesson = state.nextLesson
+    val dateFormatter = remember {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())
+    }
     SectionCard(title = stringResource(R.string.home_next_school_title)) {
         Text(
             text = stringResource(
                 R.string.home_next_school_date,
                 weekdays.getOrElse(date.dayOfWeek.value - 1) { "" },
-                date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())),
+                date.format(dateFormatter),
                 formatClock(start),
             ),
             style = MaterialTheme.typography.titleMedium,
@@ -897,9 +903,13 @@ private fun HomeworkSummaryCard(
     onOpenHomework: () -> Unit,
     onOpenAnalytics: () -> Unit,
 ) {
-    val dueToday = homework.count { !it.done && it.dueDate == today }
-    val dueTomorrow = homework.count { !it.done && it.dueDate == today.plusDays(1) }
-    val overdue = homework.count { it.isOverdue(today) }
+    val (dueToday, dueTomorrow, overdue) = remember(homework, today) {
+        Triple(
+            homework.count { !it.done && it.dueDate == today },
+            homework.count { !it.done && it.dueDate == today.plusDays(1) },
+            homework.count { it.isOverdue(today) },
+        )
+    }
     SectionCard(title = stringResource(R.string.home_homework_title)) {
         if (dueToday == 0 && dueTomorrow == 0 && overdue == 0) {
             Text(
@@ -948,15 +958,23 @@ private fun HomeworkSummaryCard(
 private fun WeekPagerCard(
     timetable: Timetable,
     allTimetables: List<ProfileTimetable>,
+    today: LocalDate,
 ) {
     var combined by rememberSaveable { mutableStateOf(false) }
     val pagerState = rememberPagerState(initialPage = 1) { 3 }
-    val today = remember { LocalDate.now() }
     val monday = remember(today) {
         today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     }
     val weekdays = stringArrayResource(R.array.weekdays_short)
+    val shortDateFormatter = remember {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(Locale.getDefault())
+    }
     val engine = remember(timetable) { ScheduleEngine(timetable) }
+    val combinedEngines = remember(allTimetables) {
+        allTimetables.map { entry ->
+            Triple(entry.profile, entry.timetable, ScheduleEngine(entry.timetable))
+        }
+    }
     val pageWeekStart = monday.plusWeeks((pagerState.currentPage - 1).toLong())
     val parity = engine.parityFor(pageWeekStart)
     val parityText = when (parity) {
@@ -987,23 +1005,23 @@ private fun WeekPagerCard(
         ) { page ->
             val weekStart = monday.plusWeeks((page - 1).toLong())
             val weekEnd = weekStart.plusDays(6)
-            val byDate = (0..6).map { offset ->
-                val date = weekStart.plusDays(offset.toLong())
-                val lessons = if (!combined) {
-                    engine.effectiveDay(date).lessons
-                        .filter { it.shift == timetable.activeShift }
-                        .map { it to null }
-                } else {
-                    allTimetables.flatMap { profileTimetable ->
-                        ScheduleEngine(profileTimetable.timetable)
-                            .effectiveDay(date)
-                            .lessons
-                            .filter { it.shift == profileTimetable.timetable.activeShift }
-                            .map { it to profileTimetable.profile }
+            val byDate = remember(weekStart, combined, engine, combinedEngines) {
+                (0..6).map { offset ->
+                    val date = weekStart.plusDays(offset.toLong())
+                    val lessons = if (!combined) {
+                        engine.effectiveDay(date).lessons
+                            .filter { it.shift == timetable.activeShift }
+                            .map { it to null }
+                    } else {
+                        combinedEngines.flatMap { (profile, profileTimetable, profileEngine) ->
+                            profileEngine.effectiveDay(date).lessons
+                                .filter { it.shift == profileTimetable.activeShift }
+                                .map { it to profile }
+                        }
                     }
-                }
-                date to lessons
-            }.filter { it.second.isNotEmpty() }
+                    date to lessons
+                }.filter { it.second.isNotEmpty() }
+            }
 
             Column(
                 modifier = Modifier
@@ -1014,14 +1032,8 @@ private fun WeekPagerCard(
                 Text(
                     text = stringResource(
                         R.string.home_week_range,
-                        weekStart.format(
-                            DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
-                                .withLocale(Locale.getDefault()),
-                        ),
-                        weekEnd.format(
-                            DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
-                                .withLocale(Locale.getDefault()),
-                        ),
+                        weekStart.format(shortDateFormatter),
+                        weekEnd.format(shortDateFormatter),
                     ),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,

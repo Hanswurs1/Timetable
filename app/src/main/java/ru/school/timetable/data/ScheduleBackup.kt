@@ -137,6 +137,11 @@ data class ScheduleBackup(
 )
 
 object ScheduleCodec {
+    private val validEpochDayRange = -1_000_000L..1_000_000L
+    private val validShifts = setOf("FIRST", "SECOND")
+    private val validParities = setOf("EVERY", "A", "B")
+    private val validOverrideKinds = setOf("DAY_OFF", "CANCEL_LESSONS", "CUSTOM_DAY")
+
     private val json = Json {
         prettyPrint = true
         encodeDefaults = true
@@ -148,22 +153,61 @@ object ScheduleCodec {
     fun decode(raw: String): ScheduleBackup {
         val value = json.decodeFromString(ScheduleBackup.serializer(), raw)
         require(value.schemaVersion in 1..4) { "Unsupported backup schema version: ${value.schemaVersion}" }
-        require(value.meta.weekAAnchorEpochDay != Long.MIN_VALUE) { "Invalid metadata" }
+        require(value.meta.weekAAnchorEpochDay in validEpochDayRange) { "Invalid metadata" }
+        require(value.meta.activeShift in validShifts) { "Invalid metadata" }
+        require(value.weekdays.all { it.dayOfWeek in 1..7 }) { "Invalid weekday in backup" }
+        require(
+            value.lessons.all { it.dayOfWeek in 1..7 && it.lesson.isValid() },
+        ) { "Invalid lesson in backup" }
         require(
             value.bellTimes.all {
                 it.number in 1..20 &&
                     it.startMinute in 0..1439 &&
                     it.endMinute in 1..1440 &&
                     it.endMinute > it.startMinute &&
-                    it.shift in setOf("FIRST", "SECOND") &&
+                    it.shift in validShifts &&
                     (it.dayOfWeek == -1 || it.dayOfWeek in 1..7)
             },
         ) { "Invalid bell time in backup" }
+        require(
+            value.holidays.all {
+                it.startEpochDay in validEpochDayRange &&
+                    it.endEpochDay in validEpochDayRange &&
+                    it.endEpochDay >= it.startEpochDay
+            },
+        ) { "Invalid holiday in backup" }
+        require(
+            value.overrides.all {
+                it.dateEpochDay in validEpochDayRange &&
+                    it.kind in validOverrideKinds &&
+                    it.customLessons.all { lesson -> lesson.isValid() }
+            },
+        ) { "Invalid override in backup" }
+        require(
+            value.homework.all {
+                it.dateEpochDay in validEpochDayRange && it.dueEpochDay in validEpochDayRange
+            },
+        ) { "Invalid homework date in backup" }
+        require(value.notes.all { it.dateEpochDay in validEpochDayRange }) {
+            "Invalid note date in backup"
+        }
+        require(value.templates.all { template -> template.lessons.all { it.isValid() } }) {
+            "Invalid template in backup"
+        }
         require(value.profiles.all { it.id.isNotBlank() && it.name.isNotBlank() }) {
             "Invalid profile in backup"
         }
         return value
     }
+
+    private fun LessonDto.isValid(): Boolean =
+        id.isNotBlank() &&
+            number in 1..20 &&
+            startMinute in 0..1439 &&
+            endMinute in 1..1440 &&
+            endMinute > startMinute &&
+            shift in validShifts &&
+            parity in validParities
 
     fun encodeLessons(lessons: List<LessonDto>): String =
         json.encodeToString(kotlinx.serialization.builtins.ListSerializer(LessonDto.serializer()), lessons)

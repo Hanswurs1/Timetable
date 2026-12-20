@@ -39,6 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +61,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.school.timetable.R
 import ru.school.timetable.domain.model.BellTime
 import ru.school.timetable.domain.model.Lesson
-import ru.school.timetable.domain.model.ScheduleProfile
 import ru.school.timetable.domain.model.Shift
 import ru.school.timetable.domain.model.WeekParity
 import ru.school.timetable.domain.model.resolveBellTime
@@ -103,17 +103,26 @@ fun EditorScreen(
     val selectedDay = runCatching { DayOfWeek.valueOf(selectedDayName) }.getOrDefault(DayOfWeek.MONDAY)
     val snapshot = timetable
     if (snapshot == null) return
-    val schedule = snapshot.day(selectedDay)
-    val lessons = schedule.lessons
-        .filter { it.shift == snapshot.activeShift }
-        .sortedWith(compareBy({ it.number }, { it.startMinute }))
-    val bells = snapshot.bellTimes
-        .filter { it.shift == snapshot.activeShift }
-        .sortedWith(compareBy({ it.number }, { it.dayOfWeek }))
-    val resolvedBells = bells.map { it.number }.distinct().sorted()
-        .mapNotNull { number ->
-            resolveBellTime(bells, snapshot.activeShift, number, selectedDay.value)
-        }
+    val schedule = remember(snapshot, selectedDay) { snapshot.day(selectedDay) }
+    val lessons = remember(snapshot, selectedDay) {
+        snapshot.day(selectedDay).lessons
+            .filter { it.shift == snapshot.activeShift }
+            .sortedWith(compareBy({ it.number }, { it.startMinute }))
+    }
+    val bells = remember(snapshot) {
+        snapshot.bellTimes
+            .filter { it.shift == snapshot.activeShift }
+            .sortedWith(compareBy({ it.number }, { it.dayOfWeek }))
+    }
+    val resolvedBells = remember(bells, snapshot.activeShift, selectedDay) {
+        bells.map { it.number }.distinct().sorted()
+            .mapNotNull { number ->
+                resolveBellTime(bells, snapshot.activeShift, number, selectedDay.value)
+            }
+    }
+    val emptyBells = remember(resolvedBells, lessons) {
+        resolvedBells.filter { bell -> lessons.none { it.number == bell.number } }
+    }
 
     var editingLesson by remember { mutableStateOf<Lesson?>(null) }
     var deletingLesson by remember { mutableStateOf<Lesson?>(null) }
@@ -326,30 +335,32 @@ fun EditorScreen(
                 )
             } else {
                 lessons.forEach { lesson ->
-                    LessonEditorRow(
-                        lesson = lesson,
-                        selected = lesson.id in selectedIds,
-                        onToggle = { toggleSelection(lesson) },
-                        onDoubleClick = {
-                            val other = selectedIds.firstOrNull { it != lesson.id }
-                            if (other != null) {
-                                viewModel.swapLessons(lesson.id, other)
-                                selectedIds = emptySet()
-                                showMessage(msgLessonsSwapped)
-                            } else {
-                                selectedIds = selectedIds + lesson.id
-                            }
-                        },
-                        onSwipeDelete = {
-                            if (selectedIds.isNotEmpty()) {
-                                deletingSelection = true
-                            } else {
-                                deletingLesson = lesson
-                            }
-                        },
-                        onEdit = { editingLesson = lesson },
-                        onDelete = { deletingLesson = lesson },
-                    )
+                    key(lesson.id) {
+                        LessonEditorRow(
+                            lesson = lesson,
+                            selected = lesson.id in selectedIds,
+                            onToggle = { toggleSelection(lesson) },
+                            onDoubleClick = {
+                                val other = selectedIds.firstOrNull { it != lesson.id }
+                                if (other != null) {
+                                    viewModel.swapLessons(lesson.id, other)
+                                    selectedIds = emptySet()
+                                    showMessage(msgLessonsSwapped)
+                                } else {
+                                    selectedIds = selectedIds + lesson.id
+                                }
+                            },
+                            onSwipeDelete = {
+                                if (selectedIds.isNotEmpty()) {
+                                    deletingSelection = true
+                                } else {
+                                    deletingLesson = lesson
+                                }
+                            },
+                            onEdit = { editingLesson = lesson },
+                            onDelete = { deletingLesson = lesson },
+                        )
+                    }
                 }
             }
             Button(
@@ -365,7 +376,6 @@ fun EditorScreen(
             }
         }
 
-        val emptyBells = resolvedBells.filter { bell -> lessons.none { it.number == bell.number } }
         if (emptyBells.isNotEmpty()) {
             SectionCard(title = stringResource(R.string.editor_quick_add_title)) {
                 Text(
@@ -682,7 +692,8 @@ private fun LessonEditorRow(
     onDelete: () -> Unit,
 ) {
     var dragOffset by remember(lesson.id) { mutableFloatStateOf(0f) }
-    val thresholdPx = with(LocalDensity.current) { 96.dp.toPx() }
+    val density = LocalDensity.current
+    val thresholdPx = remember(density) { with(density) { 96.dp.toPx() } }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -725,6 +736,11 @@ private fun LessonEditorRow(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
+            val parityText = when (lesson.parity) {
+                WeekParity.EVERY -> null
+                WeekParity.A -> stringResource(R.string.parity_a)
+                WeekParity.B -> stringResource(R.string.parity_b)
+            }
             Text(
                 text = buildString {
                     append(formatMinuteOfDay(lesson.startMinute))
@@ -734,9 +750,9 @@ private fun LessonEditorRow(
                         append(" · ")
                         append(lesson.room)
                     }
-                    if (lesson.parity != WeekParity.EVERY) {
+                    if (parityText != null) {
                         append(" · ")
-                        append(lesson.parity.name)
+                        append(parityText)
                     }
                 },
                 style = MaterialTheme.typography.bodySmall,

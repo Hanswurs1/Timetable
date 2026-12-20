@@ -99,6 +99,50 @@ class ScheduleBackupTest {
     }
 
     @Test
+    fun `holiday dates outside supported range are rejected`() {
+        val huge = backup.copy(
+            holidays = listOf(BackupHolidayDto("h1", "Каникулы", Long.MAX_VALUE, Long.MAX_VALUE)),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ScheduleCodec.decode(ScheduleCodec.encode(huge))
+        }
+        val reversed = backup.copy(
+            holidays = listOf(BackupHolidayDto("h1", "Каникулы", 20_010, 20_000)),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ScheduleCodec.decode(ScheduleCodec.encode(reversed))
+        }
+    }
+
+    @Test
+    fun `metadata anchor outside supported range is rejected`() {
+        val invalid = backup.copy(meta = backup.meta.copy(weekAAnchorEpochDay = 2_000_000L))
+        assertThrows(IllegalArgumentException::class.java) {
+            ScheduleCodec.decode(ScheduleCodec.encode(invalid))
+        }
+    }
+
+    @Test
+    fun `lesson with unknown shift or parity is rejected`() {
+        val invalidShift = backup.copy(
+            lessons = listOf(BackupLessonDto(1, lesson.copy(shift = "THIRD"))),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ScheduleCodec.decode(ScheduleCodec.encode(invalidShift))
+        }
+        val invalidParity = backup.copy(
+            templates = listOf(
+                backup.templates.single().copy(
+                    lessons = listOf(lesson.copy(parity = "ODD")),
+                ),
+            ),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ScheduleCodec.decode(ScheduleCodec.encode(invalidParity))
+        }
+    }
+
+    @Test
     fun `malformed backup is rejected`() {
         assertThrows(Exception::class.java) {
             ScheduleCodec.decode("{\"schemaVersion\":1}")
