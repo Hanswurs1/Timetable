@@ -17,6 +17,7 @@ data class PreparedLiveNotification(
     val notification: Notification,
     val state: DayState,
     val snapshot: AppSnapshot,
+    val profileId: String,
 )
 
 class NotificationPublisher(
@@ -26,17 +27,18 @@ class NotificationPublisher(
 ) {
     suspend fun prepare(now: Instant = Instant.now()): PreparedLiveNotification {
         val snapshot = snapshotRepository.load()
-        val state = snapshot.engine().stateAt(now, ZoneId.systemDefault())
+        val display = snapshot.combinedEngine().stateAt(now, ZoneId.systemDefault())
         return PreparedLiveNotification(
             factory.buildLive(
-                state = state,
+                state = display.state,
                 settings = snapshot.settings,
                 now = now,
                 homework = snapshot.timetable.homework,
-                profileId = snapshot.timetable.profileId,
+                profileId = display.profileId,
             ),
-            state,
+            display.state,
             snapshot,
+            display.profileId,
         )
     }
 

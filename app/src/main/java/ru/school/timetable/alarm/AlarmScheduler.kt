@@ -78,10 +78,11 @@ class AlarmScheduler(
 
     private fun buildPlan(now: Instant, snapshot: AppSnapshot): AlarmPlan {
         val engine = snapshot.engine()
+        val combined = snapshot.combinedEngine()
         val zone = ZoneId.systemDefault()
         val padding = snapshot.settings.effectiveWindowPaddingMinutes
-        val activeWindow = engine.nextActiveWindow(now, zone, padding)
-        val boundary = engine.nextNotificationBoundary(now, zone, padding)
+        val activeWindow = combined.nextActiveWindow(now, zone, padding)
+        val boundary = combined.nextNotificationBoundary(now, zone, padding)
         val signalRules = snapshot.settings.signalRules
         val signals = dedupeSignalsByTime(
             signalRules.mapIndexedNotNull { index, rule ->
@@ -94,7 +95,7 @@ class AlarmScheduler(
         val fallback = if (snapshot.settings.useMinuteFallback &&
             activeWindow != null && activeWindow.contains(now)
         ) {
-            val currentState = engine.stateAt(now, zone)
+            val currentState = combined.stateAt(now, zone).state
             val nextMinute = nextMinuteBoundary(now)
             if (nextMinute.isBefore(currentState.segmentEnd) && nextMinute.isBefore(activeWindow.end)) {
                 nextMinute

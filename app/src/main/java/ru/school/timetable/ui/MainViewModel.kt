@@ -188,7 +188,7 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
     private suspend fun reconcileLiveService() {
         val snapshot = container.snapshotRepository.load()
         val now = Instant.now()
-        val window = snapshot.engine().nextActiveWindow(
+        val window = snapshot.combinedEngine().nextActiveWindow(
             after = now,
             zone = ZoneId.systemDefault(),
             paddingMinutes = snapshot.settings.effectiveWindowPaddingMinutes,

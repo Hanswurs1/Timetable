@@ -300,8 +300,10 @@ class ScheduleEngine(private val timetable: Timetable) {
     fun nextSchoolStart(after: Instant, zone: ZoneId): Instant? = nextSchoolInfo(after, zone)?.start
 
     /**
-     * Ближайшее активное окно. paddingMinutes должен быть не меньше
-     * максимального оффсета звукового предупреждения.
+     * Ближайшее активное окно. paddingMinutes сдвигает только начало окна
+     * (чтобы сервис и предупреждения успели стартовать заранее). После
+     * последнего урока окно закрывается сразу: хвост после уроков запрещён
+     * энергоконтрактом §0.
      */
     fun nextActiveWindow(
         after: Instant,
@@ -312,13 +314,8 @@ class ScheduleEngine(private val timetable: Timetable) {
         val padding = paddingMinutes.coerceAtLeast(0)
         var date = after.atZone(zone).toLocalDate()
         repeat(horizonDays) {
-            val day = effectiveDay(date)
-            if (day.isSchoolDay) {
-                val start = instantAt(date, day.lessons.first().startMinute, zone).minusSeconds(padding * 60L)
-                val end = instantAt(date, day.lessons.last().endMinute, zone).plusSeconds(padding * 60L)
-                if (after.isBefore(start)) return ActiveWindow(date, start, end)
-                if (after.isBefore(end)) return ActiveWindow(date, start, end)
-            }
+            val window = activeWindowFor(date, zone, padding)
+            if (window != null && after.isBefore(window.end)) return window
             date = date.plusDays(1)
         }
         return null
@@ -429,7 +426,8 @@ class ScheduleEngine(private val timetable: Timetable) {
         return ActiveWindow(
             date = date,
             start = instantAt(date, day.lessons.first().startMinute, zone).minusSeconds(padding * 60L),
-            end = instantAt(date, day.lessons.last().endMinute, zone).plusSeconds(padding * 60L),
+            // Окно заканчивается ровно с последним уроком, без хвоста после уроков.
+            end = instantAt(date, day.lessons.last().endMinute, zone),
         )
     }
 

@@ -63,7 +63,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 app.container.alarmScheduler.scheduleAll(immediateIfActive = true)
                 val snapshot = app.container.snapshotRepository.load()
                 val now = Instant.now()
-                val window = snapshot.engine().nextActiveWindow(
+                val window = snapshot.combinedEngine().nextActiveWindow(
                     after = now,
                     zone = ZoneId.systemDefault(),
                     paddingMinutes = snapshot.settings.effectiveWindowPaddingMinutes,

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.school.timetable.R
 import ru.school.timetable.data.ProfileTimetable
+import ru.school.timetable.domain.CombinedScheduleEngine
 import ru.school.timetable.domain.ScheduleEngine
 import ru.school.timetable.domain.model.DayKind
 import ru.school.timetable.domain.model.DayState
@@ -104,14 +105,18 @@ fun HomeScreen(
         DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())
     }
     val snapshot = timetable ?: return
-    val engine = remember(snapshot) { ScheduleEngine(snapshot) }
-    val state = remember(engine, now) { engine.stateAt(now, zone) }
     val parallelProfiles = remember(allTimetables, snapshot.profileId, settings.parallelProfileIds) {
         allTimetables.filter { entry ->
             entry.profile.id != snapshot.profileId &&
                 entry.profile.id in settings.parallelProfileIds
         }
     }
+    val engine = remember(snapshot) { ScheduleEngine(snapshot) }
+    val primaryState = remember(engine, now) { engine.stateAt(now, zone) }
+    val combinedEngine = remember(snapshot, parallelProfiles) {
+        CombinedScheduleEngine(snapshot, parallelProfiles.map { it.timetable })
+    }
+    val state = remember(combinedEngine, now) { combinedEngine.stateAt(now, zone).state }
     var showParallelDialog by rememberSaveable { mutableStateOf(false) }
 
     val notificationGranted = rememberSystemState { notificationsGranted(context) }
@@ -199,7 +204,7 @@ fun HomeScreen(
             )
         }
 
-        TodayScheduleCard(state = state, weekdays = weekdays)
+        TodayScheduleCard(state = primaryState, weekdays = weekdays)
 
         parallelProfiles.forEach { entry ->
             ParallelProfileCard(
@@ -217,8 +222,8 @@ fun HomeScreen(
             today = state.date,
         )
 
-        if (state.kind != DayKind.SCHOOL_DAY || state.phase == Phase.AFTER_SCHOOL) {
-            NextSchoolCard(state = state, weekdays = weekdays)
+        if (primaryState.kind != DayKind.SCHOOL_DAY || primaryState.phase == Phase.AFTER_SCHOOL) {
+            NextSchoolCard(state = primaryState, weekdays = weekdays)
         }
 
         Row(
@@ -296,13 +301,9 @@ private fun HeroCard(state: DayState, now: Instant, timerPreviewMinutes: Int) {
                     it.isAfter(now) && timerIsVisible(now, it, timerPreviewMinutes)
                 }
 
-                // После уроков крупная фраза важнее обратного отсчёта.
-                Phase.AFTER_SCHOOL -> null
-
-                // Выходной/каникулы: заглушка, пока до школы не осталось N минут.
-                Phase.DAY_OFF, Phase.HOLIDAY -> state.nextSchoolStart?.takeIf {
-                    it.isAfter(now) && timerIsVisible(now, it, timerPreviewMinutes)
-                }
+                // После уроков, в выходной и на каникулах обратный отсчёт до
+                // следующего учебного дня не показываем — таймер скрыт.
+                Phase.AFTER_SCHOOL, Phase.DAY_OFF, Phase.HOLIDAY -> null
             }
 
             if (timerTarget != null) {

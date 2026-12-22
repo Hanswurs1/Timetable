@@ -268,11 +268,16 @@ class ScheduleEngineTest {
         assertNotNull(fromSunday)
         assertEquals(monday, fromSunday?.date)
         assertEquals(at(7, 45), fromSunday?.start)
-        assertEquals(at(10, 0), fromSunday?.end)
+        // Окно закрывается ровно с последним уроком, без хвоста после уроков.
+        assertEquals(at(9, 45), fromSunday?.end)
 
         val inside = engine.nextActiveWindow(at(8, 30), zone, paddingMinutes = 15)
         assertEquals(monday, inside?.date)
         assertTrue(inside?.contains(at(8, 30)) == true)
+
+        val afterSchool = engine.nextActiveWindow(at(9, 50), zone, paddingMinutes = 15)
+        assertEquals(monday.plusDays(1), afterSchool?.date)
+        assertEquals(at(7, 45, monday.plusDays(1)), afterSchool?.start)
     }
 
     @Test
@@ -291,6 +296,10 @@ class ScheduleEngineTest {
         assertEquals(
             at(9, 45),
             engine.nextNotificationBoundary(at(9, 30), zone, paddingMinutes = 15),
+        )
+        assertEquals(
+            at(7, 45, monday.plusDays(1)),
+            engine.nextNotificationBoundary(at(9, 45), zone, paddingMinutes = 15),
         )
     }
 
@@ -339,10 +348,14 @@ class ScheduleEngineTest {
     }
 
     @Test
-    fun `window end closes after school and next boundary is next school start`() {
+    fun `window ends with last lesson and next boundary is next school start`() {
         val engine = ScheduleEngine(timetable())
 
-        assertEquals(at(10, 0), engine.nextNotificationBoundary(at(9, 50), zone, 15))
+        assertEquals(at(9, 45), engine.nextNotificationBoundary(at(9, 30), zone, 15))
+        assertEquals(
+            at(7, 45, monday.plusDays(1)),
+            engine.nextNotificationBoundary(at(9, 45), zone, 15),
+        )
         assertEquals(
             at(7, 45, monday.plusDays(1)),
             engine.nextNotificationBoundary(at(10, 0), zone, 15),

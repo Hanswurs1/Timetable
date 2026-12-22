@@ -218,6 +218,35 @@ class TimetableRepository(
     }
 
     /**
+     * Снимки дополнительных расписаний, выбранных для совместного показа.
+     * Активный профиль исключается, порядок — по sortOrder (как в UI).
+     */
+    suspend fun parallelSnapshots(
+        parallelProfileIds: Set<String>,
+        excludeProfileId: String,
+    ): List<Timetable> = withContext(ioDispatcher) {
+        if (parallelProfileIds.isEmpty()) return@withContext emptyList()
+        val profiles = dao.getProfiles()
+            .filter { it.id != excludeProfileId && it.id in parallelProfileIds }
+            .sortedBy { it.sortOrder }
+        if (profiles.isEmpty()) return@withContext emptyList()
+        val meta = dao.getMeta()
+        profiles.map { profile ->
+            buildTimetable(
+                profileId = profile.id,
+                weekdays = dao.getWeekdays(profile.id),
+                lessons = dao.getLessons(profile.id),
+                holidays = dao.getHolidays(profile.id),
+                overrides = dao.getOverrides(profile.id),
+                meta = meta,
+                bells = dao.getBellTimes(profile.id),
+                teachers = dao.getTeachers(profile.id),
+                homework = dao.getHomework(profile.id),
+            )
+        }
+    }
+
+    /**
      * Домашние задания активного и выбранных параллельных расписаний.
      * Читает все ДЗ одним запросом и группирует в памяти, без запроса на
      * каждый профиль. Активный профиль всегда первый, остальные — по sortOrder.

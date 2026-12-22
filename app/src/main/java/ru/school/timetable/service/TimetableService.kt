@@ -89,7 +89,7 @@ class TimetableService : Service() {
         if (stopping) return
         try {
             val snapshot = container.snapshotRepository.load()
-            val engine = snapshot.engine()
+            val engine = snapshot.combinedEngine()
             val zone = ZoneId.systemDefault()
             val now = Instant.now()
             val window = engine.nextActiveWindow(
