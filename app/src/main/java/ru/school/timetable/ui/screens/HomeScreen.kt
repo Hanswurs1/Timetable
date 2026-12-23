@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,7 +51,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import ru.school.timetable.R
 import ru.school.timetable.data.ProfileTimetable
 import ru.school.timetable.domain.CombinedScheduleEngine
@@ -85,6 +90,9 @@ import java.time.format.FormatStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
+/** Период сверки живого сервиса с окном, пока главная видна. */
+private const val WATCHDOG_INTERVAL_MS = 30_000L
+
 @Composable
 fun HomeScreen(
     viewModel: MainViewModel,
@@ -99,6 +107,21 @@ fun HomeScreen(
     val allTimetables by viewModel.allTimetables.collectAsStateWithLifecycle()
     val homework by viewModel.homework.collectAsStateWithLifecycle()
     val now by rememberNow()
+
+    // Watchdog живого уведомления: раз в 30 секунд сверяем FGS с актуальным
+    // окном (например, после убийства сервиса OEM'ом). Работает только пока
+    // главная видна (RESUMED); в фоне цикл останавливается — по §0 никаких
+    // фоновых циклов.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(WATCHDOG_INTERVAL_MS)
+                viewModel.ensureLiveService()
+            }
+        }
+    }
+
     val context = LocalContext.current
     val zone = remember { ZoneId.systemDefault() }
     val fullDateFormatter = remember {
