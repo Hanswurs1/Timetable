@@ -22,6 +22,7 @@ import ru.school.timetable.data.local.TemplateEntity
 import ru.school.timetable.data.local.TimetableDao
 import ru.school.timetable.data.local.TimetableDatabase
 import ru.school.timetable.data.local.WeekdayEntity
+import ru.school.timetable.domain.import.ImportToDate
 import ru.school.timetable.domain.model.BellTime
 import ru.school.timetable.domain.model.DateOverride
 import ru.school.timetable.domain.model.DateOverrideKind
@@ -433,6 +434,35 @@ class TimetableRepository(
             }
             entries.values.sumOf { it.size }
         }
+
+    /**
+     * Импорт на конкретную дату (разовая замена, а не неделя). Берутся уроки
+     * для дня недели этой даты; если такого дня в тексте нет — первый непустой
+     * список. Вся логика сборки — в ImportToDate (чистая, покрыта тестами),
+     * запись идёт через saveCustomDay: создаётся DateOverride, неделя и звонки
+     * не трогаются.
+     */
+    suspend fun importLessonsForDate(
+        date: LocalDate,
+        lessonsByDay: Map<DayOfWeek, List<ImportLesson>>,
+    ): Int = withContext(ioDispatcher) {
+        val shiftName = dao.getMeta()?.activeShift
+            ?.let { runCatching { Shift.valueOf(it) }.getOrNull() }
+            ?.name
+            ?: Shift.FIRST.name
+        val override = ImportToDate.buildOverride(
+            date = date,
+            lessonsByDay = lessonsByDay,
+            shift = Shift.valueOf(shiftName),
+        )
+        saveCustomDay(
+            date = override.date,
+            note = override.note,
+            lessons = override.lessons,
+            previousDate = null,
+        )
+        override.lessons.size
+    }
 
     suspend fun deleteLesson(lessonId: String) = withContext(ioDispatcher) {
         dao.deleteLesson(lessonId)

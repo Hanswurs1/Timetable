@@ -463,8 +463,14 @@
     <string name="import_issue_duplicate">duplicate lesson number</string>
     <string name="import_issue_title">lesson title is empty</string>
     <string name="import_replace_warning">Active-shift lessons for these days will be replaced. Bell times will be updated and shared by every day in the shift.</string>
+    <string name="import_replace_warning_date">Lessons will be replaced only for the selected date (one-off replacement); the weekly schedule stays unchanged.</string>
+    <string name="import_target">Import target</string>
+    <string name="import_mode_week">To week</string>
+    <string name="import_mode_date">To date</string>
+    <string name="import_date_value">Date: %1$s</string>
     <string name="import_save">Import</string>
     <string name="import_saved">Lessons imported: %1$d</string>
+    <string name="import_saved_for_date">Lessons imported for %1$s: %2$d</string>
     <string name="import_nothing">No lessons were found in the text</string>
 
     <string name="editor_selected_count">Selected: %1$d</string>

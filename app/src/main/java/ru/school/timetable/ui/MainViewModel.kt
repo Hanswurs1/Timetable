@@ -396,6 +396,24 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
         }
     }
 
+    /**
+     * Импорт текста на конкретную дату: создаётся разовая замена дня, неделя
+     * не меняется. Колбэк получает число сохранённых уроков (0 — ничего не
+     * найдено или ошибка, сообщение покажет вызывающая сторона).
+     */
+    fun importTextScheduleForDate(
+        date: LocalDate,
+        lessonsByDay: Map<DayOfWeek, List<ImportLesson>>,
+        onResult: (Int) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val result = mutateSchedule("import lessons for date") {
+                timetableRepository.importLessonsForDate(date, lessonsByDay)
+            }
+            onResult(result.getOrDefault(0))
+        }
+    }
+
     fun updateLanguage(value: AppLanguage) = viewModelScope.launch {
         settingsRepository.setLanguage(value)
     }

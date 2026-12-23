@@ -476,8 +476,14 @@
     <string name="import_issue_duplicate">повторяющийся номер урока</string>
     <string name="import_issue_title">пустое название урока</string>
     <string name="import_replace_warning">Уроки выбранной смены в этих днях будут заменены. Время звонков обновится и применится ко всем дням смены.</string>
+    <string name="import_replace_warning_date">Уроки будут заменены только на выбранную дату (разовая замена); расписание недели не изменится.</string>
+    <string name="import_target">Куда импортировать</string>
+    <string name="import_mode_week">В неделю</string>
+    <string name="import_mode_date">На дату</string>
+    <string name="import_date_value">Дата: %1$s</string>
     <string name="import_save">Импортировать</string>
     <string name="import_saved">Импортировано уроков: %1$d</string>
+    <string name="import_saved_for_date">Импортировано уроков на %1$s: %2$d</string>
     <string name="import_nothing">Не удалось найти уроки в тексте</string>
 
     <string name="editor_selected_count">Выбрано: %1$d</string>

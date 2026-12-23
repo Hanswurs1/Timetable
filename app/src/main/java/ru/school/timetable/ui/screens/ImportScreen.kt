@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@file:OptIn(
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+)
 
 package ru.school.timetable.ui.screens
 
@@ -14,10 +17,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +47,14 @@ import ru.school.timetable.ui.MainViewModel
 import ru.school.timetable.ui.components.SectionCard
 import ru.school.timetable.ui.components.formatMinuteOfDay
 import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+/** Куда применять импортированные уроки: в неделю или на одну дату. */
+private enum class ImportTarget { WEEK, DATE }
 
 @Composable
 fun ImportScreen(
@@ -49,6 +68,12 @@ fun ImportScreen(
         runCatching { DayOfWeek.valueOf(defaultDayName) }.getOrDefault(DayOfWeek.MONDAY)
     }
     val parsed = remember(text, defaultDay) { parser.parse(text, defaultDay) }
+    var targetName by rememberSaveable { mutableStateOf(ImportTarget.WEEK.name) }
+    val target = runCatching { ImportTarget.valueOf(targetName) }.getOrDefault(ImportTarget.WEEK)
+    var dateEpochDay by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
+    val selectedDate = remember(dateEpochDay) { LocalDate.ofEpochDay(dateEpochDay) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
     val weekdays = stringArrayResource(R.array.weekdays_full)
     val context = LocalContext.current
 
@@ -72,6 +97,46 @@ fun ImportScreen(
             maxLines = 14,
             modifier = Modifier.fillMaxWidth(),
         )
+
+        Text(
+            text = stringResource(R.string.import_target),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            ImportTarget.entries.forEachIndexed { index, item ->
+                SegmentedButton(
+                    selected = target == item,
+                    onClick = { targetName = item.name },
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = index,
+                        count = ImportTarget.entries.size,
+                    ),
+                ) {
+                    Text(
+                        stringResource(
+                            if (item == ImportTarget.WEEK) {
+                                R.string.import_mode_week
+                            } else {
+                                R.string.import_mode_date
+                            },
+                        ),
+                    )
+                }
+            }
+        }
+        if (target == ImportTarget.DATE) {
+            OutlinedButton(
+                onClick = { showDatePicker = true },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.import_date_value,
+                        dateFormatter.format(selectedDate),
+                    ),
+                )
+            }
+        }
 
         Text(
             text = stringResource(R.string.import_day),
@@ -144,26 +209,76 @@ fun ImportScreen(
         }
 
         Text(
-            text = stringResource(R.string.import_replace_warning),
+            text = stringResource(
+                if (target == ImportTarget.WEEK) {
+                    R.string.import_replace_warning
+                } else {
+                    R.string.import_replace_warning_date
+                },
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Button(
             onClick = {
-                viewModel.importTextSchedule(parsed.lessonsByDay()) { count ->
+                val lessonsByDay = parsed.lessonsByDay()
+                val onResult: (Int) -> Unit = { count ->
                     showMessage(
-                        if (count > 0) {
-                            context.getString(R.string.import_saved, count)
-                        } else {
-                            context.getString(R.string.import_nothing)
+                        when {
+                            count <= 0 -> context.getString(R.string.import_nothing)
+                            target == ImportTarget.DATE -> context.getString(
+                                R.string.import_saved_for_date,
+                                dateFormatter.format(selectedDate),
+                                count,
+                            )
+                            else -> context.getString(R.string.import_saved, count)
                         },
                     )
+                }
+                if (target == ImportTarget.DATE) {
+                    viewModel.importTextScheduleForDate(selectedDate, lessonsByDay, onResult)
+                } else {
+                    viewModel.importTextSchedule(lessonsByDay, onResult)
                 }
             },
             enabled = parsed.lessons.isNotEmpty(),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.import_save))
+        }
+
+        if (showDatePicker) {
+            val datePickerState = rememberDatePickerState(
+                initialSelectedDateMillis = selectedDate
+                    .atStartOfDay(ZoneOffset.UTC)
+                    .toInstant()
+                    .toEpochMilli(),
+            )
+            DatePickerDialog(
+                onDismissRequest = { showDatePicker = false },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            datePickerState.selectedDateMillis?.let { millis ->
+                                dateEpochDay = Instant.ofEpochMilli(millis)
+                                    .atZone(ZoneOffset.UTC)
+                                    .toLocalDate()
+                                    .toEpochDay()
+                            }
+                            showDatePicker = false
+                        },
+                    ) {
+                        Text(stringResource(R.string.action_save))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDatePicker = false }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                },
+            ) {
+                DatePicker(state = datePickerState)
+            }
         }
 
         // Предупреждение о полной замене уже показано выше; кнопка выключена,
