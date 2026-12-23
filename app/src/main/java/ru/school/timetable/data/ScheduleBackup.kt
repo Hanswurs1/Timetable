@@ -118,6 +118,17 @@ data class BackupTeacherDto(
     val profileId: String = "main",
 )
 
+/**
+ * Содержимое шаблона недели: уроки по дням недели, звонки и выходные.
+ * Профиль не сохраняется — применяется к активному профилю в момент применения.
+ */
+@Serializable
+data class WeekTemplatePayload(
+    val weekdays: List<BackupWeekdayDto> = emptyList(),
+    val lessons: List<BackupLessonDto> = emptyList(),
+    val bellTimes: List<BellTimeDto> = emptyList(),
+)
+
 @Serializable
 data class ScheduleBackup(
     /** 4 — звонки по дням недели; 3 — профили, ДЗ, заметки и преподаватели; 2 — звонки; 1 — старый формат. */
@@ -160,14 +171,7 @@ object ScheduleCodec {
             value.lessons.all { it.dayOfWeek in 1..7 && it.lesson.isValid() },
         ) { "Invalid lesson in backup" }
         require(
-            value.bellTimes.all {
-                it.number in 1..20 &&
-                    it.startMinute in 0..1439 &&
-                    it.endMinute in 1..1440 &&
-                    it.endMinute > it.startMinute &&
-                    it.shift in validShifts &&
-                    (it.dayOfWeek == -1 || it.dayOfWeek in 1..7)
-            },
+            value.bellTimes.all { it.isValid() },
         ) { "Invalid bell time in backup" }
         require(
             value.holidays.all {
@@ -208,6 +212,28 @@ object ScheduleCodec {
             endMinute > startMinute &&
             shift in validShifts &&
             parity in validParities
+
+    private fun BellTimeDto.isValid(): Boolean =
+        number in 1..20 &&
+            startMinute in 0..1439 &&
+            endMinute in 1..1440 &&
+            endMinute > startMinute &&
+            shift in validShifts &&
+            (dayOfWeek == -1 || dayOfWeek in 1..7)
+
+    /** JSON шаблона недели. Схема ScheduleBackup не меняется. */
+    fun encodeWeekTemplate(payload: WeekTemplatePayload): String =
+        json.encodeToString(WeekTemplatePayload.serializer(), payload)
+
+    fun decodeWeekTemplate(raw: String): WeekTemplatePayload {
+        val value = json.decodeFromString(WeekTemplatePayload.serializer(), raw)
+        require(value.weekdays.all { it.dayOfWeek in 1..7 }) { "Invalid weekday in week template" }
+        require(
+            value.lessons.all { it.dayOfWeek in 1..7 && it.lesson.isValid() },
+        ) { "Invalid lesson in week template" }
+        require(value.bellTimes.all { it.isValid() }) { "Invalid bell time in week template" }
+        return value
+    }
 
     fun encodeLessons(lessons: List<LessonDto>): String =
         json.encodeToString(kotlinx.serialization.builtins.ListSerializer(LessonDto.serializer()), lessons)

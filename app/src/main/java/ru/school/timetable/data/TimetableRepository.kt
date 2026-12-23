@@ -22,6 +22,7 @@ import ru.school.timetable.data.local.TemplateEntity
 import ru.school.timetable.data.local.TimetableDao
 import ru.school.timetable.data.local.TimetableDatabase
 import ru.school.timetable.data.local.WeekdayEntity
+import ru.school.timetable.data.local.WeekTemplateEntity
 import ru.school.timetable.domain.import.ImportToDate
 import ru.school.timetable.domain.model.BellTime
 import ru.school.timetable.domain.model.DateOverride
@@ -38,6 +39,7 @@ import ru.school.timetable.domain.model.Shift
 import ru.school.timetable.domain.model.Teacher
 import ru.school.timetable.domain.model.Timetable
 import ru.school.timetable.domain.model.WeekParity
+import ru.school.timetable.domain.model.WeekTemplate
 import ru.school.timetable.domain.model.resolveBellTime
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -169,6 +171,13 @@ class TimetableRepository(
         val profileId = meta?.activeProfileId?.takeIf { it.isNotBlank() } ?: DEFAULT_PROFILE_ID
         dao.observeHomework(profileId).map { entities -> entities.map { it.toDomain() } }
     }.distinctUntilChanged()
+
+    /** Шаблоны недель — общий список, не привязан к активному профилю. */
+    val weekTemplates: Flow<List<WeekTemplate>> = dao.observeWeekTemplates()
+        .map { entities ->
+            entities.map { WeekTemplate(it.id, it.name, it.createdAtEpochMillis) }
+        }
+        .distinctUntilChanged()
 
     suspend fun ensureInitialized() = withContext(ioDispatcher) {
         db.withTransaction {
@@ -905,6 +914,91 @@ class TimetableRepository(
 
     suspend fun deleteTeacher(subject: String) = withContext(ioDispatcher) {
         dao.deleteTeacher(activeProfileId(), subject)
+    }
+
+    /**
+     * Сохраняет снимок текущей недели активного профиля: уроки, звонки и
+     * выходные. Каникулы, разовые замены (date_overrides) и домашние задания
+     * в шаблон не входят и при применении не трогаются.
+     */
+    suspend fun saveWeekTemplate(name: String): String = withContext(ioDispatcher) {
+        val templateName = name.trim()
+        require(templateName.isNotBlank()) { "Week template name is blank" }
+        val profileId = activeProfileId()
+        val bells = dao.getBellTimes(profileId)
+        val bellTimes = bells.mapNotNull { it.toDomain() }
+        val teachers = teacherMap(dao.getTeachers(profileId))
+        val payload = WeekTemplatePayload(
+            weekdays = dao.getWeekdays(profileId).map {
+                BackupWeekdayDto(it.dayOfWeek, it.isDayOff, profileId)
+            },
+            lessons = dao.getLessons(profileId).map {
+                BackupLessonDto(
+                    dayOfWeek = it.dayOfWeek,
+                    lesson = it.toDto(bellTimes, teachers, it.dayOfWeek),
+                    profileId = profileId,
+                )
+            },
+            bellTimes = bells.map {
+                BellTimeDto(
+                    shift = it.shift,
+                    number = it.number,
+                    startMinute = it.startMinute,
+                    endMinute = it.endMinute,
+                    profileId = profileId,
+                    dayOfWeek = it.dayOfWeek,
+                )
+            },
+        )
+        val id = UUID.randomUUID().toString()
+        dao.upsertWeekTemplate(
+            WeekTemplateEntity(
+                id = id,
+                name = templateName,
+                createdAtEpochMillis = System.currentTimeMillis(),
+                payloadJson = ScheduleCodec.encodeWeekTemplate(payload),
+            ),
+        )
+        id
+    }
+
+    /**
+     * Применяет шаблон к активному профилю: в одной транзакции очищаются его
+     * уроки, звонки и выходные и вставляются данные шаблона. date_overrides,
+     * каникулы и homework не трогаются. Flow из Room сам пересоберёт
+     * расписание и alarm-план (см. collector в MainViewModel).
+     */
+    suspend fun applyWeekTemplate(id: String) = withContext(ioDispatcher) {
+        val entity = dao.getWeekTemplate(id) ?: error("Week template not found")
+        val payload = ScheduleCodec.decodeWeekTemplate(entity.payloadJson)
+        val profileId = activeProfileId()
+        db.withTransaction {
+            dao.clearWeekdaysForProfile(profileId)
+            dao.clearLessonsForProfile(profileId)
+            dao.clearBellTimesForProfile(profileId)
+            dao.upsertWeekdays(
+                payload.weekdays.map { WeekdayEntity(profileId, it.dayOfWeek, it.isDayOff) },
+            )
+            dao.upsertBellTimes(
+                payload.bellTimes.map {
+                    BellTimeEntity(
+                        profileId = profileId,
+                        shift = it.shift,
+                        number = it.number,
+                        startMinute = it.startMinute,
+                        endMinute = it.endMinute,
+                        dayOfWeek = it.dayOfWeek,
+                    )
+                },
+            )
+            dao.upsertLessons(
+                payload.lessons.map { it.lesson.toEntity(profileId, DayOfWeek.of(it.dayOfWeek)) },
+            )
+        }
+    }
+
+    suspend fun deleteWeekTemplate(id: String) = withContext(ioDispatcher) {
+        dao.deleteWeekTemplate(id)
     }
 
     suspend fun exportBackup(): String = withContext(ioDispatcher) {

@@ -90,6 +90,20 @@ data class TemplateEntity(
     val createdAtEpochMillis: Long,
 )
 
+/**
+ * Шаблон недели: снимок уроков, звонков и выходных одного профиля целиком.
+ * payloadJson — WeekTemplatePayload (уроки по дням + звонки + выходные).
+ * Шаблон не привязан к профилю: применяется к тому профилю, который активен
+ * в момент применения.
+ */
+@Entity(tableName = "week_templates")
+data class WeekTemplateEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val createdAtEpochMillis: Long,
+    val payloadJson: String,
+)
+
 @Entity(tableName = "schedule_meta")
 data class ScheduleMetaEntity(
     @PrimaryKey val id: Int = 1,

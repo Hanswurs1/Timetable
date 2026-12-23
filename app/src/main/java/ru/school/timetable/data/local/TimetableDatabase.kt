@@ -20,8 +20,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         HomeworkEntity::class,
         NoteEntity::class,
         TeacherEntity::class,
+        WeekTemplateEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class TimetableDatabase : RoomDatabase() {
@@ -315,13 +316,31 @@ abstract class TimetableDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Схема 5 добавляет шаблоны недель — снимки уроков/звонков/выходных
+         * для быстрой смены расписания. Таблица новая, существующие данные
+         * не затрагиваются.
+         */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `week_templates` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`createdAtEpochMillis` INTEGER NOT NULL, " +
+                        "`payloadJson` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`id`))",
+                )
+            }
+        }
+
         fun create(context: Context): TimetableDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 TimetableDatabase::class.java,
                 "timetable.db",
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }

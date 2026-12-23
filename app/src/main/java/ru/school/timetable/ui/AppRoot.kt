@@ -48,6 +48,7 @@ import ru.school.timetable.ui.screens.NotesScreen
 import ru.school.timetable.ui.screens.OnboardingScreen
 import ru.school.timetable.ui.screens.SettingsScreen
 import ru.school.timetable.ui.screens.TeachersScreen
+import ru.school.timetable.ui.screens.WeekTemplatesScreen
 
 private enum class Destination {
     HOME,
@@ -60,6 +61,7 @@ private enum class Destination {
     TEACHERS,
     ANALYTICS,
     IMPORT,
+    WEEK_TEMPLATES,
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -103,13 +105,15 @@ fun AppRoot(viewModel: MainViewModel) {
         Destination.TEACHERS -> stringResource(R.string.teachers_title)
         Destination.ANALYTICS -> stringResource(R.string.analytics_title)
         Destination.IMPORT -> stringResource(R.string.import_title)
+        Destination.WEEK_TEMPLATES -> stringResource(R.string.week_templates_title)
     }
     val isSecondary = destination == Destination.EXCEPTIONS ||
         destination == Destination.DIAGNOSTICS ||
         destination == Destination.NOTES ||
         destination == Destination.TEACHERS ||
         destination == Destination.ANALYTICS ||
-        destination == Destination.IMPORT
+        destination == Destination.IMPORT ||
+        destination == Destination.WEEK_TEMPLATES
 
     // Системная «Назад» на вложенных экранах возвращает в настройки. На
     // основных вкладках обработчик выключен, чтобы работало штатное закрытие.
@@ -160,7 +164,8 @@ fun AppRoot(viewModel: MainViewModel) {
                         destination == Destination.NOTES ||
                         destination == Destination.TEACHERS ||
                         destination == Destination.ANALYTICS ||
-                        destination == Destination.IMPORT,
+                        destination == Destination.IMPORT ||
+                        destination == Destination.WEEK_TEMPLATES,
                     onClick = { destinationName = Destination.SETTINGS.name },
                     icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                     label = { Text(stringResource(R.string.nav_settings)) },
@@ -202,6 +207,7 @@ fun AppRoot(viewModel: MainViewModel) {
                     onOpenTeachers = { destinationName = Destination.TEACHERS.name },
                     onOpenAnalytics = { destinationName = Destination.ANALYTICS.name },
                     onOpenImport = { destinationName = Destination.IMPORT.name },
+                    onOpenWeekTemplates = { destinationName = Destination.WEEK_TEMPLATES.name },
                 )
 
                 Destination.EXCEPTIONS -> ExceptionsScreen(
@@ -227,6 +233,11 @@ fun AppRoot(viewModel: MainViewModel) {
                 Destination.ANALYTICS -> AnalyticsScreen(viewModel = viewModel)
 
                 Destination.IMPORT -> ImportScreen(
+                    viewModel = viewModel,
+                    showMessage = showMessage,
+                )
+
+                Destination.WEEK_TEMPLATES -> WeekTemplatesScreen(
                     viewModel = viewModel,
                     showMessage = showMessage,
                 )

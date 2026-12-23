@@ -472,6 +472,21 @@
     <string name="import_saved">Lessons imported: %1$d</string>
     <string name="import_saved_for_date">Lessons imported for %1$s: %2$d</string>
     <string name="import_nothing">No lessons were found in the text</string>
+    <string name="settings_week_templates">Week templates</string>
+    <string name="week_templates_title">Week templates</string>
+    <string name="week_templates_hint">Save the current lessons, bells and days off as a template and apply it with one button. One-off replacements, holidays and homework stay unchanged.</string>
+    <string name="week_templates_save">Save current week</string>
+    <string name="week_templates_save_dialog_title">Save template</string>
+    <string name="week_templates_name_label">Template name</string>
+    <string name="week_templates_empty">No saved templates yet.</string>
+    <string name="week_templates_created">Created: %1$s</string>
+    <string name="week_templates_apply">Apply</string>
+    <string name="week_templates_apply_confirm_title">Apply template</string>
+    <string name="week_templates_apply_confirm">The current schedule will be replaced. Continue?</string>
+    <string name="week_templates_delete">Delete template</string>
+    <string name="week_templates_saved">Template saved: %1$s</string>
+    <string name="week_templates_applied">Template applied: %1$s</string>
+    <string name="week_templates_deleted">Template deleted: %1$s</string>
 
     <string name="editor_selected_count">Selected: %1$d</string>
     <string name="editor_selection_hint">Tap a lesson to select. Swipe right to delete, double-tap to swap.</string>

@@ -108,6 +108,7 @@ fun SettingsScreen(
     onOpenTeachers: () -> Unit,
     onOpenAnalytics: () -> Unit,
     onOpenImport: () -> Unit,
+    onOpenWeekTemplates: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val timetable by viewModel.timetable.collectAsStateWithLifecycle()
@@ -628,6 +629,12 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.settings_import_text))
+            }
+            OutlinedButton(
+                onClick = onOpenWeekTemplates,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.settings_week_templates))
             }
             Text(
                 text = stringResource(R.string.settings_calendar),

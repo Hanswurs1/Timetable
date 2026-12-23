@@ -128,6 +128,13 @@ data class DateOverride(
     val lessons: List<Lesson> = emptyList(),
 )
 
+/** Сохранённый шаблон недели (уроки, звонки, выходные) для быстрой смены. */
+data class WeekTemplate(
+    val id: String,
+    val name: String,
+    val createdAtEpochMillis: Long,
+)
+
 /** Тип домашнего задания: обычное, контрольная, проект или устный ответ. */
 enum class HomeworkKind { TASK, TEST, PROJECT, ORAL }
 

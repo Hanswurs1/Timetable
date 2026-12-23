@@ -33,6 +33,9 @@ interface TimetableDao {
     @Query("SELECT * FROM templates WHERE profileId = :profileId ORDER BY createdAtEpochMillis DESC")
     fun observeTemplates(profileId: String): Flow<List<TemplateEntity>>
 
+    @Query("SELECT * FROM week_templates ORDER BY createdAtEpochMillis DESC")
+    fun observeWeekTemplates(): Flow<List<WeekTemplateEntity>>
+
     @Query("SELECT * FROM teachers WHERE profileId = :profileId ORDER BY subject")
     fun observeTeachers(profileId: String): Flow<List<TeacherEntity>>
 
@@ -86,6 +89,9 @@ interface TimetableDao {
 
     @Query("SELECT * FROM templates WHERE profileId = :profileId ORDER BY createdAtEpochMillis DESC")
     suspend fun getTemplates(profileId: String): List<TemplateEntity>
+
+    @Query("SELECT * FROM week_templates WHERE id = :id LIMIT 1")
+    suspend fun getWeekTemplate(id: String): WeekTemplateEntity?
 
     @Query("SELECT * FROM teachers WHERE profileId = :profileId ORDER BY subject")
     suspend fun getTeachers(profileId: String): List<TeacherEntity>
@@ -181,6 +187,9 @@ interface TimetableDao {
     suspend fun upsertTemplates(entities: List<TemplateEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertWeekTemplate(entity: WeekTemplateEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertTeacher(entity: TeacherEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -221,6 +230,9 @@ interface TimetableDao {
 
     @Query("DELETE FROM templates WHERE id = :id")
     suspend fun deleteTemplate(id: String)
+
+    @Query("DELETE FROM week_templates WHERE id = :id")
+    suspend fun deleteWeekTemplate(id: String)
 
     @Query("DELETE FROM teachers WHERE profileId = :profileId AND subject = :subject")
     suspend fun deleteTeacher(profileId: String, subject: String)

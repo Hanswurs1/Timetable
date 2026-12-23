@@ -155,4 +155,46 @@ class ScheduleBackupTest {
         assertTrue(ScheduleCodec.decodeLessons("not-json").isEmpty())
         assertEquals(listOf(lesson), ScheduleCodec.decodeLessons(ScheduleCodec.encodeLessons(listOf(lesson))))
     }
+
+    private val weekPayload = WeekTemplatePayload(
+        weekdays = listOf(BackupWeekdayDto(1, false), BackupWeekdayDto(6, true)),
+        lessons = listOf(BackupLessonDto(1, lesson), BackupLessonDto(6, lesson.copy(id = "lesson-6"))),
+        bellTimes = listOf(BellTimeDto("FIRST", 1, 480, 525), BellTimeDto("FIRST", 2, 535, 580, dayOfWeek = 1)),
+    )
+
+    @Test
+    fun `week template payload round trip preserves all data`() {
+        val decoded = ScheduleCodec.decodeWeekTemplate(ScheduleCodec.encodeWeekTemplate(weekPayload))
+        assertEquals(weekPayload, decoded)
+    }
+
+    @Test
+    fun `week template with invalid lesson is rejected`() {
+        val invalid = weekPayload.copy(
+            lessons = listOf(BackupLessonDto(1, lesson.copy(number = 21))),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ScheduleCodec.decodeWeekTemplate(ScheduleCodec.encodeWeekTemplate(invalid))
+        }
+    }
+
+    @Test
+    fun `week template with invalid bell time is rejected`() {
+        val invalid = weekPayload.copy(
+            bellTimes = listOf(BellTimeDto("FIRST", 1, 600, 540)),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ScheduleCodec.decodeWeekTemplate(ScheduleCodec.encodeWeekTemplate(invalid))
+        }
+    }
+
+    @Test
+    fun `week template with invalid weekday is rejected`() {
+        val invalid = weekPayload.copy(
+            weekdays = listOf(BackupWeekdayDto(0, false)),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            ScheduleCodec.decodeWeekTemplate(ScheduleCodec.encodeWeekTemplate(invalid))
+        }
+    }
 }

@@ -36,6 +36,7 @@ import ru.school.timetable.domain.model.ScheduleProfile
 import ru.school.timetable.domain.model.Shift
 import ru.school.timetable.domain.model.Teacher
 import ru.school.timetable.domain.model.Timetable
+import ru.school.timetable.domain.model.WeekTemplate
 import ru.school.timetable.service.TimetableService
 import java.time.DayOfWeek
 import java.time.Instant
@@ -106,6 +107,12 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
     )
 
     val teachers: StateFlow<List<Teacher>> = timetableRepository.teachers.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = emptyList(),
+    )
+
+    val weekTemplates: StateFlow<List<WeekTemplate>> = timetableRepository.weekTemplates.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
         initialValue = emptyList(),
@@ -411,6 +418,36 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
                 timetableRepository.importLessonsForDate(date, lessonsByDay)
             }
             onResult(result.getOrDefault(0))
+        }
+    }
+
+    /** Сохраняет снимок текущей недели активного профиля как шаблон. */
+    fun saveWeekTemplate(name: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val result = mutateSchedule("save week template") {
+                timetableRepository.saveWeekTemplate(name)
+            }
+            onResult(result.isSuccess)
+        }
+    }
+
+    /** Заменяет уроки/звонки/выходные активного профиля данными шаблона. */
+    fun applyWeekTemplate(id: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val result = mutateSchedule("apply week template") {
+                timetableRepository.applyWeekTemplate(id)
+            }
+            onResult(result.isSuccess)
+        }
+    }
+
+    fun deleteWeekTemplate(id: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching { timetableRepository.deleteWeekTemplate(id) }
+            if (result.isFailure) {
+                AppLog.w(TAG, "Delete week template failed", result.exceptionOrNull())
+            }
+            onResult(result.isSuccess)
         }
     }
 

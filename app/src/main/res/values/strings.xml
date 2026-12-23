@@ -485,6 +485,21 @@
     <string name="import_saved">Импортировано уроков: %1$d</string>
     <string name="import_saved_for_date">Импортировано уроков на %1$s: %2$d</string>
     <string name="import_nothing">Не удалось найти уроки в тексте</string>
+    <string name="settings_week_templates">Шаблоны недель</string>
+    <string name="week_templates_title">Шаблоны недель</string>
+    <string name="week_templates_hint">Сохраните текущие уроки, звонки и выходные как шаблон и применяйте его одной кнопкой. Разовые замены, каникулы и домашние задания не изменяются.</string>
+    <string name="week_templates_save">Сохранить текущую неделю</string>
+    <string name="week_templates_save_dialog_title">Сохранить шаблон</string>
+    <string name="week_templates_name_label">Название шаблона</string>
+    <string name="week_templates_empty">Сохранённых шаблонов пока нет.</string>
+    <string name="week_templates_created">Создан: %1$s</string>
+    <string name="week_templates_apply">Применить</string>
+    <string name="week_templates_apply_confirm_title">Применить шаблон</string>
+    <string name="week_templates_apply_confirm">Текущее расписание будет заменено. Продолжить?</string>
+    <string name="week_templates_delete">Удалить шаблон</string>
+    <string name="week_templates_saved">Шаблон сохранён: %1$s</string>
+    <string name="week_templates_applied">Шаблон применён: %1$s</string>
+    <string name="week_templates_deleted">Шаблон удалён: %1$s</string>
 
     <string name="editor_selected_count">Выбрано: %1$d</string>
     <string name="editor_selection_hint">Коснитесь урока, чтобы выбрать. Свайп вправо удаляет, двойное касание меняет местами.</string>
