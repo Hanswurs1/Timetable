@@ -69,6 +69,8 @@ import ru.school.timetable.domain.model.Phase
 import ru.school.timetable.domain.model.ScheduleProfile
 import ru.school.timetable.domain.model.Timetable
 import ru.school.timetable.domain.model.WeekParity
+import ru.school.timetable.presentation.buildDayPresentation
+import ru.school.timetable.presentation.resolveComposable
 import ru.school.timetable.ui.MainViewModel
 import ru.school.timetable.ui.components.PermissionCard
 import ru.school.timetable.ui.components.SectionCard
@@ -287,6 +289,9 @@ fun HomeScreen(
 
 @Composable
 private fun HeroCard(state: DayState, now: Instant, timerPreviewMinutes: Int) {
+    val display = remember(state, now, timerPreviewMinutes) {
+        buildDayPresentation(state, now, timerPreviewMinutes).cardDisplay()
+    }
     val accentColor = when (state.phase) {
         Phase.LESSON -> MaterialTheme.colorScheme.primaryContainer
         Phase.BREAK -> MaterialTheme.colorScheme.secondaryContainer
@@ -309,26 +314,13 @@ private fun HeroCard(state: DayState, now: Instant, timerPreviewMinutes: Int) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = phaseLabel(state),
+                    text = display.title.resolveComposable(),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
 
-            val timerTarget = when (state.phase) {
-                // Урок и перемена — активные сегменты: таймер виден всегда.
-                Phase.LESSON, Phase.BREAK -> state.segmentEnd.takeIf { it.isAfter(now) }
-
-                // До первого звонка показываем отсчёт только в выбранном окне.
-                Phase.BEFORE_SCHOOL -> state.segmentEnd.takeIf {
-                    it.isAfter(now) && timerIsVisible(now, it, timerPreviewMinutes)
-                }
-
-                // После уроков, в выходной и на каникулах обратный отсчёт до
-                // следующего учебного дня не показываем — таймер скрыт.
-                Phase.AFTER_SCHOOL, Phase.DAY_OFF, Phase.HOLIDAY -> null
-            }
-
+            val timerTarget = display.timerTarget
             if (timerTarget != null) {
                 Text(
                     text = countdownText(now, timerTarget),
@@ -337,14 +329,16 @@ private fun HeroCard(state: DayState, now: Instant, timerPreviewMinutes: Int) {
                         fontWeight = FontWeight.Bold,
                     ),
                 )
-                Text(
-                    text = countdownLabel(state),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                display.subtitle?.let { subtitle ->
+                    Text(
+                        text = subtitle.resolveComposable(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             } else {
                 Text(
-                    text = placeholderText(state),
+                    text = display.text.resolveComposable(),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -406,68 +400,8 @@ private fun HeroCard(state: DayState, now: Instant, timerPreviewMinutes: Int) {
 }
 
 @Composable
-private fun phaseLabel(state: DayState): String = when (state.phase) {
-    Phase.BEFORE_SCHOOL -> stringResource(R.string.phase_before_school)
-    Phase.LESSON -> {
-        val lesson = state.lesson
-        if (lesson?.title.isNullOrBlank()) {
-            stringResource(R.string.phase_lesson_number, lesson?.number ?: 0)
-        } else {
-            stringResource(R.string.phase_lesson_named, lesson?.number ?: 0, lesson?.title.orEmpty())
-        }
-    }
-
-    Phase.BREAK -> {
-        val minutes = ((state.segmentEnd.toEpochMilli() - state.segmentStart.toEpochMilli()) / 60_000L)
-            .toInt()
-            .coerceAtLeast(1)
-        stringResource(R.string.phase_break, minutes)
-    }
-
-    Phase.AFTER_SCHOOL -> stringResource(R.string.phase_after_school)
-    Phase.DAY_OFF -> when (state.offReason) {
-        OffReason.HOLIDAY -> state.holidayTitle?.let {
-            stringResource(R.string.phase_holiday_named, it)
-        } ?: stringResource(R.string.phase_holiday)
-
-        OffReason.WEEKEND -> stringResource(R.string.phase_weekend)
-        OffReason.DATE_EXCEPTION -> stringResource(R.string.phase_exception)
-        OffReason.EMPTY_SCHEDULE, null -> stringResource(R.string.phase_no_lessons)
-    }
-
-    Phase.HOLIDAY -> state.holidayTitle?.let {
-        stringResource(R.string.phase_holiday_named, it)
-    } ?: stringResource(R.string.phase_holiday)
-}
-
-@Composable
-private fun countdownLabel(state: DayState): String = when (state.phase) {
-    Phase.BEFORE_SCHOOL -> stringResource(R.string.countdown_before_school)
-    Phase.LESSON -> stringResource(R.string.countdown_lesson)
-    Phase.BREAK -> stringResource(R.string.countdown_break)
-    Phase.AFTER_SCHOOL -> stringResource(R.string.countdown_next_school)
-    Phase.DAY_OFF, Phase.HOLIDAY -> stringResource(R.string.countdown_next_school)
-}
-
-/** 0 минут — «всегда»; иначе отсчёт появляется за N минут до цели. */
-private fun timerIsVisible(now: Instant, target: Instant, previewMinutes: Int): Boolean =
-    previewMinutes <= 0 || !now.isBefore(target.minusSeconds(previewMinutes * 60L))
-
-@Composable
-private fun placeholderText(state: DayState): String = when (state.phase) {
-    Phase.AFTER_SCHOOL -> stringResource(R.string.home_placeholder_after_school)
-    Phase.BEFORE_SCHOOL -> stringResource(
-        R.string.home_placeholder_before_school,
-        formatClock(state.segmentEnd),
-    )
-
-    Phase.DAY_OFF, Phase.HOLIDAY -> stringResource(R.string.home_placeholder_rest)
-    else -> stringResource(R.string.home_no_countdown)
-}
-
-@Composable
 private fun LessonTimingText(lesson: Lesson) {
-    // Номер и название урока уже показаны в phaseLabel, здесь только время и кабинет.
+    // Номер и название урока уже показаны в заголовке карточки, здесь только время и кабинет.
     val roomSuffix = if (lesson.room.isNotBlank()) {
         " · " + stringResource(R.string.editor_room_short, lesson.room)
     } else {
@@ -757,16 +691,10 @@ private fun ParallelProfileCard(
 ) {
     val engine = remember(timetable) { ScheduleEngine(timetable) }
     val state = remember(engine, now) { engine.stateAt(now, zone) }
-    val timerTarget = when (state.phase) {
-        Phase.LESSON, Phase.BREAK ->
-            state.segmentEnd.takeIf { it.isAfter(now) }
-
-        Phase.BEFORE_SCHOOL -> state.segmentEnd.takeIf {
-            it.isAfter(now) && timerIsVisible(now, it, timerPreviewMinutes)
-        }
-
-        else -> null
+    val display = remember(state, now, timerPreviewMinutes) {
+        buildDayPresentation(state, now, timerPreviewMinutes).cardDisplay()
     }
+    val timerTarget = display.timerTarget
     val statusColor = when (state.phase) {
         Phase.LESSON, Phase.BREAK, Phase.BEFORE_SCHOOL -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -800,7 +728,7 @@ private fun ParallelProfileCard(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = phaseLabel(state),
+                    text = display.title.resolveComposable(),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = statusColor,
@@ -820,11 +748,13 @@ private fun ParallelProfileCard(
                 }
             }
             if (timerTarget != null) {
-                Text(
-                    text = countdownLabel(state),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                display.subtitle?.let { subtitle ->
+                    Text(
+                        text = subtitle.resolveComposable(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (state.lessons.isEmpty()) {
                 Text(

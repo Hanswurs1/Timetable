@@ -19,12 +19,10 @@ import ru.school.timetable.domain.model.DayState
 import ru.school.timetable.domain.model.Homework
 import ru.school.timetable.domain.model.Lesson
 import ru.school.timetable.domain.model.Phase
-import java.time.DayOfWeek
-import java.time.Duration
+import ru.school.timetable.presentation.buildDayPresentation
+import ru.school.timetable.presentation.resolve
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
-import java.util.Locale
 import kotlin.math.ceil
 
 @SuppressLint("InlinedApi") // CATEGORY_STOPWATCH — строковая константа, безопасна на API 26+.
@@ -57,8 +55,13 @@ class LiveNotificationFactory(private val context: Context) {
         homework: List<Homework> = emptyList(),
         profileId: String = "main",
     ): Notification {
-        val title = buildTitle(state, now)
-        val baseText = buildText(state)
+        val presentation = buildDayPresentation(
+            state = state,
+            now = now,
+            timerPreviewMinutes = settings.timerPreviewMinutes,
+        ).notificationDisplay()
+        val title = presentation.title.resolve(context)
+        val baseText = presentation.text.resolve(context)
         val textWithFallback = if (settings.useMinuteFallback) {
             baseText + buildFallbackSuffix(state, now)
         } else {
@@ -66,8 +69,8 @@ class LiveNotificationFactory(private val context: Context) {
         }
         val text = listOfNotNull(textWithFallback, lessonDetails(state), homeworkSuffix(homework, state.date))
             .joinToString("\n")
-        val subText = buildSubText(state)
-        val endForChronometer = state.segmentEnd.takeIf { it.isAfter(now) }
+        val subText = presentation.subText.resolve(context)
+        val endForChronometer = presentation.chronometerTarget
 
         val builder = platformBuilder()
             .setSmallIcon(R.drawable.ic_notification)
@@ -207,103 +210,6 @@ class LiveNotificationFactory(private val context: Context) {
         )
     }
 
-    private fun buildTitle(state: DayState, now: Instant): String = when (state.phase) {
-        Phase.LESSON -> state.lesson?.let(::lessonTitle) ?: text(R.string.notif_title_lesson)
-        Phase.BEFORE_SCHOOL -> {
-            val lesson = state.nextLesson
-            if (lesson != null) {
-                val minutes = ceil(
-                    Duration.between(now, state.segmentEnd).seconds.coerceAtLeast(0) / 60.0,
-                ).toInt()
-                if (minutes in 1..60) smartLessonTitle(lesson, minutes) else lessonSoonTitle(lesson)
-            } else {
-                text(R.string.notif_title_school)
-            }
-        }
-        Phase.BREAK -> {
-            val minutes = Duration.between(state.segmentStart, state.segmentEnd).toMinutes().toInt()
-            text(R.string.notif_title_break, minutes.coerceAtLeast(1))
-        }
-        Phase.AFTER_SCHOOL -> text(R.string.notif_title_after_school)
-        Phase.DAY_OFF -> text(R.string.notif_title_day_off)
-        Phase.HOLIDAY -> state.holidayTitle?.takeIf(String::isNotBlank)
-            ?.let { text(R.string.notif_title_holiday, it) }
-            ?: text(R.string.notif_title_day_off)
-    }
-
-    private fun lessonSoonTitle(lesson: Lesson): String = if (lesson.title.isBlank()) {
-        text(R.string.notif_title_soon_plain, lesson.number)
-    } else {
-        text(R.string.notif_title_soon, lesson.number, lesson.title)
-    }
-
-    private fun smartLessonTitle(lesson: Lesson, minutes: Int): String {
-        val subject = lesson.title.ifBlank {
-            text(R.string.notif_subject_plain, lesson.number)
-        }
-        return if (lesson.room.isNotBlank()) {
-            text(R.string.notif_title_smart, minutes, subject, lesson.room)
-        } else {
-            text(R.string.notif_title_smart_no_room, minutes, subject)
-        }
-    }
-
-    private fun lessonTitle(lesson: Lesson): String = if (lesson.title.isBlank()) {
-        text(R.string.notif_title_lesson_plain, lesson.number)
-    } else {
-        text(R.string.notif_title_lesson_named, lesson.number, lesson.title)
-    }
-
-    private fun buildText(state: DayState): String = when (state.phase) {
-        Phase.LESSON -> {
-            val lesson = state.lesson
-            val next = state.nextLesson?.takeIf { state.nextLessonDate == state.date }
-            val end = formatMinute(state.segmentEnd, state.zone)
-            when {
-                lesson == null -> text(R.string.notif_text_last_lesson, end)
-                next == null -> text(R.string.notif_text_last_lesson, end)
-                next.startMinute > lesson.endMinute -> {
-                    val breakMinutes = next.startMinute - lesson.endMinute
-                    text(R.string.notif_text_lesson_to_break, end, breakMinutes)
-                }
-                next.title.isBlank() -> text(R.string.notif_text_lesson_next, end, next.number)
-                else -> text(
-                    R.string.notif_text_lesson_next_named,
-                    end,
-                    next.number,
-                    next.title,
-                )
-            }
-        }
-
-        Phase.BEFORE_SCHOOL -> {
-            val next = state.nextLesson
-            val end = formatMinute(state.segmentEnd, state.zone)
-            if (next == null || next.title.isBlank()) {
-                text(R.string.notif_text_before_plain, end)
-            } else {
-                text(R.string.notif_text_before_named, end, next.title)
-            }
-        }
-
-        Phase.BREAK -> {
-            val next = state.nextLesson
-            val end = formatMinute(state.segmentEnd, state.zone)
-            when {
-                next == null -> text(R.string.notif_text_break_end, end)
-                next.title.isBlank() -> text(R.string.notif_text_break_next, end, next.number)
-                else -> text(
-                    R.string.notif_text_break_next_named,
-                    end,
-                    next.number,
-                    next.title,
-                )
-            }
-        }
-
-        Phase.AFTER_SCHOOL, Phase.DAY_OFF, Phase.HOLIDAY -> nextSchoolText(state)
-    }
-
     private fun lessonDetails(state: DayState): String? {
         val lesson = when (state.phase) {
             Phase.LESSON -> state.lesson
@@ -329,67 +235,14 @@ class LiveNotificationFactory(private val context: Context) {
         return text(R.string.notif_homework_suffix, dueToday, dueTomorrow)
     }
 
-    private fun nextSchoolText(state: DayState): String {
-        val nextDate = state.nextLessonDate
-        val nextLesson = state.nextLesson
-        if (nextDate == null || nextLesson == null || state.nextSchoolStart == null) {
-            return text(R.string.notif_text_no_next_school)
-        }
-        val day = weekdayLabel(nextDate.dayOfWeek)
-        val time = formatMinute(state.nextSchoolStart, state.zone)
-        return if (nextLesson.title.isBlank()) {
-            text(R.string.notif_text_next_day, day, time)
-        } else {
-            text(R.string.notif_text_next_day_named, day, time, nextLesson.title)
-        }
-    }
-
-    private fun buildSubText(state: DayState): String {
-        val day = weekdayLabel(state.date.dayOfWeek)
-        return when (state.phase) {
-            Phase.LESSON -> {
-                val position = (state.lessonIndex ?: 0) + 1
-                text(R.string.notif_subtext_position, position, state.totalLessons, day)
-            }
-
-            Phase.BEFORE_SCHOOL -> text(
-                R.string.notif_subtext_position,
-                1,
-                state.totalLessons,
-                day,
-            )
-
-            Phase.BREAK -> text(
-                R.string.notif_subtext_after_lesson,
-                (state.lessonIndex ?: 0).coerceAtLeast(1),
-                state.totalLessons,
-                day,
-            )
-
-            Phase.AFTER_SCHOOL -> text(R.string.notif_subtext_day, day)
-            Phase.DAY_OFF -> text(R.string.notif_subtext_day_off, day)
-            Phase.HOLIDAY -> text(R.string.notif_subtext_holiday, day)
-        }
-    }
-
     private fun buildFallbackSuffix(state: DayState, now: Instant): String {
-        val seconds = Duration.between(now, state.segmentEnd).seconds.coerceAtLeast(0)
+        val seconds = java.time.Duration.between(now, state.segmentEnd).seconds.coerceAtLeast(0)
         return if (seconds < 60) {
             text(R.string.notif_fallback_less_than_minute)
         } else {
             val minutes = ceil(seconds / 60.0).toInt()
             text(R.string.notif_fallback_minutes, minutes)
         }
-    }
-
-    private fun weekdayLabel(day: DayOfWeek): String {
-        val values = context.localized().resources.getStringArray(R.array.weekdays_short)
-        return values.getOrElse(day.value - 1) { day.name.take(2) }
-    }
-
-    private fun formatMinute(instant: Instant, zone: ZoneId): String {
-        val time = instant.atZone(zone).toLocalTime()
-        return String.format(Locale.ROOT, "%02d:%02d", time.hour, time.minute)
     }
 
     private fun accentArgb(accent: AccentChoice): Int = when (accent) {
