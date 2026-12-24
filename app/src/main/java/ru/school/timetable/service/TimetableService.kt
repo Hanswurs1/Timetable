@@ -20,6 +20,7 @@ import ru.school.timetable.AppContainer
 import ru.school.timetable.TimetableApp
 import ru.school.timetable.alarm.AlarmContract
 import ru.school.timetable.core.AppLog
+import ru.school.timetable.core.EnergyContract
 import ru.school.timetable.data.prefs.AppSettings
 import ru.school.timetable.data.prefs.SignalMode
 import ru.school.timetable.domain.model.SignalKind
@@ -170,7 +171,7 @@ class TimetableService : Service() {
         try {
             // Жёсткий предел §0: не более 10 секунд. timeout гарантирует снятие
             // блокировки даже при сбое MediaPlayer.
-            wakeLock.acquire(MAX_SIGNAL_WAKE_LOCK_MS)
+            wakeLock.acquire(EnergyContract.MAX_WAKE_LOCK_MS)
             container.signalPlayer.play(settings)
         } finally {
             if (wakeLock.isHeld) wakeLock.release()
@@ -229,7 +230,6 @@ class TimetableService : Service() {
         const val ACTION_REFRESH = "ru.school.timetable.service.REFRESH"
         const val ACTION_SIGNAL = "ru.school.timetable.service.SIGNAL"
         const val ACTION_STOP = "ru.school.timetable.service.STOP"
-        private const val MAX_SIGNAL_WAKE_LOCK_MS = 10_000L
         private const val TAG = "TimetableService"
 
         fun intent(context: Context, action: String): Intent =

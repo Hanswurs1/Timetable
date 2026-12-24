@@ -16,6 +16,7 @@ import ru.school.timetable.TimetableApp
 import ru.school.timetable.alarm.AlarmPlan
 import ru.school.timetable.core.AppLog
 import ru.school.timetable.core.AppSnapshot
+import ru.school.timetable.core.EnergyContract
 import ru.school.timetable.core.TimeProvider
 import ru.school.timetable.data.DayTemplate
 import ru.school.timetable.data.ProfileTimetable
@@ -599,7 +600,7 @@ class MainViewModel(
             "ru.school.timetable:test-signal-ui",
         )
         try {
-            wakeLock.acquire(10_000L)
+            wakeLock.acquire(EnergyContract.MAX_WAKE_LOCK_MS)
             container.signalPlayer.play(settings)
         } finally {
             if (wakeLock.isHeld) wakeLock.release()

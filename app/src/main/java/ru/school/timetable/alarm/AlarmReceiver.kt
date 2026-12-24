@@ -11,6 +11,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import ru.school.timetable.TimetableApp
 import ru.school.timetable.core.AppLog
+import ru.school.timetable.core.EnergyContract
 import ru.school.timetable.service.ServiceSupervisor
 import ru.school.timetable.service.TimetableService
 
@@ -113,6 +114,6 @@ class AlarmReceiver : BroadcastReceiver() {
         const val TAG = "AlarmReceiver"
 
         /** Максимальное удержание broadcast-окна до входа сервиса в onStartCommand. */
-        const val SERVICE_START_WAIT_MS = 400L
+        const val SERVICE_START_WAIT_MS = EnergyContract.RECEIVER_START_WAIT_MS
     }
 }

@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import ru.school.timetable.R
+import ru.school.timetable.core.EnergyContract
 import ru.school.timetable.core.TimeProvider
 import java.time.Duration
 import java.time.Instant
@@ -69,7 +70,7 @@ fun rememberNow(timeProvider: TimeProvider): State<Instant> {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 now.value = timeProvider.now()
-                delay(1_000)
+                delay(EnergyContract.UI_CLOCK_TICK_MS)
             }
         }
     }

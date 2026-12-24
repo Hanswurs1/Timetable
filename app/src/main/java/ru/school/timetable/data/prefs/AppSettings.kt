@@ -1,5 +1,6 @@
 package ru.school.timetable.data.prefs
 
+import ru.school.timetable.core.EnergyContract
 import ru.school.timetable.domain.model.SignalKind
 import ru.school.timetable.domain.model.SignalRule
 
@@ -69,7 +70,7 @@ data class AppSettings(
             .filter { it.offsetMinutes in 1..59 }
             .distinct()
             .sortedWith(compareBy({ it.kind.ordinal }, { it.offsetMinutes }))
-            .take(16)
+            .take(EnergyContract.MAX_SIGNAL_RULES)
 
     /**
      * FGS обязан стартовать не позже первого предупреждения. Окно расширяется
@@ -82,7 +83,7 @@ data class AppSettings(
         }
 
     val effectiveSignalDurationSeconds: Int
-        get() = signalDurationSeconds.coerceIn(1, 10)
+        get() = signalDurationSeconds.coerceIn(1, EnergyContract.MAX_SIGNAL_DURATION_SECONDS)
 
     val signalsFullyDisabled: Boolean
         get() = signalMode == SignalMode.SILENT ||

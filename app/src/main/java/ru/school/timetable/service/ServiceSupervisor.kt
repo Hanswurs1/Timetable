@@ -21,6 +21,7 @@ import ru.school.timetable.core.AppSnapshot
 import ru.school.timetable.core.SnapshotRepository
 import ru.school.timetable.core.SystemTimeProvider
 import ru.school.timetable.core.TimeProvider
+import ru.school.timetable.core.EnergyContract
 import ru.school.timetable.data.TimetableRepository
 import ru.school.timetable.data.prefs.SettingsRepository
 import ru.school.timetable.domain.model.ActiveWindow
@@ -378,8 +379,9 @@ class ServiceSupervisor(
         private const val TAG = "ServiceSupervisor"
         private const val WAKE_LOCK_TAG = "ru.school.timetable:alarm"
         /** Жёсткий потолок §0: мост между receiver и сервисом — не дольше 10 секунд. */
-        private const val WAKE_LOCK_TIMEOUT_MS = 10_000L
-        private const val UNLOCK_THROTTLE_MS = 60_000L
-        private val RAISE_THROTTLE: Duration = Duration.ofSeconds(60)
+        private const val WAKE_LOCK_TIMEOUT_MS = EnergyContract.MAX_WAKE_LOCK_MS
+        private const val UNLOCK_THROTTLE_MS = EnergyContract.UNLOCK_RECOVERY_THROTTLE_MS
+        private val RAISE_THROTTLE: Duration =
+            Duration.ofSeconds(EnergyContract.SERVICE_RAISE_THROTTLE_SECONDS)
     }
 }

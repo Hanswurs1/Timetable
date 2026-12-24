@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import ru.school.timetable.R
+import ru.school.timetable.core.EnergyContract
 import ru.school.timetable.core.localDateAt
 import ru.school.timetable.data.ProfileTimetable
 import ru.school.timetable.domain.CombinedScheduleEngine
@@ -94,7 +95,7 @@ import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 /** Период сверки живого сервиса с окном, пока главная видна. */
-private const val WATCHDOG_INTERVAL_MS = 30_000L
+private const val WATCHDOG_INTERVAL_MS = EnergyContract.UI_WATCHDOG_INTERVAL_MS
 
 @Composable
 fun HomeScreen(
