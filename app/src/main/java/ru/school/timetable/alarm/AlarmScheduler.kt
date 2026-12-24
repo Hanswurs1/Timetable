@@ -157,11 +157,15 @@ class AlarmScheduler(
         val safeTrigger = safeTriggerMillis(trigger, now)
         val pending = pendingAlarm(AlarmContract.ACTION_BOUNDARY, AlarmContract.BOUNDARY_REQUEST)
         if (canScheduleExactAlarms()) {
-            runCatching {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, safeTrigger, pending)
-            }.onFailure {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, safeTrigger, pending)
-            }
+            // Граница — самая важная точка: от неё зависит старт/обновление
+            // живого уведомления. setAlarmClock прошивки не имеют права
+            // задерживать в Doze, в отличие от setExactAndAllowWhileIdle,
+            // который ColorOS/MIUI массово откладывают при выключенном экране.
+            scheduleAlarmClockOrExact(
+                safeTrigger,
+                pending,
+                AlarmContract.BOUNDARY_REQUEST,
+            )
         } else {
             // Без разрешения точность не гарантируется; деградируем и показываем
             // статус в диагностике, а не падаем.
@@ -185,17 +189,11 @@ class AlarmScheduler(
             },
         )
         if (canScheduleExactAlarms()) {
-            runCatching {
-                alarmManager.setAlarmClock(
-                    AlarmManager.AlarmClockInfo(
-                        safeTrigger,
-                        showIntent(AlarmContract.SIGNAL_REQUEST_BASE + slot),
-                    ),
-                    pending,
-                )
-            }.onFailure {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, safeTrigger, pending)
-            }
+            scheduleAlarmClockOrExact(
+                safeTrigger,
+                pending,
+                AlarmContract.SIGNAL_REQUEST_BASE + slot,
+            )
         } else {
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, safeTrigger, pending)
         }
@@ -208,13 +206,37 @@ class AlarmScheduler(
             requestCode = AlarmContract.FALLBACK_REQUEST,
         )
         if (canScheduleExactAlarms()) {
+            // Fallback существует именно для проблемных прошивок, поэтому и он
+            // идёт через AlarmClock — иначе страховочная сетка задержится так же,
+            // как основная граница.
+            scheduleAlarmClockOrExact(
+                safeTrigger,
+                pending,
+                AlarmContract.FALLBACK_REQUEST,
+            )
+        } else {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, safeTrigger, pending)
+        }
+    }
+
+    /**
+     * Точная постановка с деградацией: AlarmClock → exact → inexact.
+     * AlarmClock не зависит от Doze-отсрочек OEM, но на части прошивок может
+     * падать (SecurityException) — тогда пробуем оставшиеся варианты с тем
+     * же PendingIntent: количество alarm'ов по §0 не меняется.
+     */
+    private fun scheduleAlarmClockOrExact(safeTrigger: Long, pending: PendingIntent, showRequestCode: Int) {
+        runCatching {
+            alarmManager.setAlarmClock(
+                AlarmManager.AlarmClockInfo(safeTrigger, showIntent(showRequestCode)),
+                pending,
+            )
+        }.onFailure {
             runCatching {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, safeTrigger, pending)
             }.onFailure {
                 alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, safeTrigger, pending)
             }
-        } else {
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, safeTrigger, pending)
         }
     }
 

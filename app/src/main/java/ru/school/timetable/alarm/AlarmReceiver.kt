@@ -3,6 +3,7 @@ package ru.school.timetable.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +25,14 @@ class AlarmReceiver : BroadcastReceiver() {
         when (val action = intent.action) {
             AlarmContract.ACTION_BOUNDARY,
             AlarmContract.ACTION_SIGNAL,
-            AlarmContract.ACTION_MINUTE_FALLBACK -> startTimetableService(context, action, intent)
+            AlarmContract.ACTION_MINUTE_FALLBACK -> {
+                // Wake lock-мост: процессор не должен уснуть между onReceive()
+                // и TimetableService.onStartCommand() на агрессивных прошивках.
+                // Снимается сервисом после подъёма foreground; если сервис не
+                // стартовал — в finally перепланирования; потолок по timeout.
+                acquireWakeLock(context.applicationContext)
+                startTimetableService(context, action, intent)
+            }
         }
     }
 
@@ -71,13 +79,47 @@ class AlarmReceiver : BroadcastReceiver() {
                 // запуск приложения повторит планирование.
                 AppLog.w(TAG, "Alarm reschedule failed", error)
             } finally {
+                releaseWakeLock()
                 pendingResult.finish()
                 scope.cancel()
             }
         }
     }
 
-    private companion object {
-        const val TAG = "AlarmReceiver"
+    companion object {
+        private const val TAG = "AlarmReceiver"
+        private const val WAKE_LOCK_TAG = "ru.school.timetable:alarm"
+
+        /** Жёсткий потолок §0: мост между receiver и сервисом — не дольше 10 секунд. */
+        private const val WAKE_LOCK_TIMEOUT_MS = 10_000L
+
+        private var wakeLock: PowerManager.WakeLock? = null
+
+        /**
+         * Захватывает общий wake lock перед стартом сервиса. Повторный захват
+         * перезапускает таймаут (release + acquire), множество alarm'ов в одну
+         * границу не плодят отдельных блокировок. Снимается
+         * [releaseWakeLock] из TimetableService или по истечении timeout.
+         */
+        @Synchronized
+        fun acquireWakeLock(context: Context) {
+            runCatching {
+                val lock = wakeLock ?: context.getSystemService(PowerManager::class.java)
+                    ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)
+                    ?.apply { setReferenceCounted(false) }
+                    ?.also { wakeLock = it }
+                    ?: return
+                if (lock.isHeld) lock.release()
+                lock.acquire(WAKE_LOCK_TIMEOUT_MS)
+            }.onFailure { AppLog.w(TAG, "Alarm wake lock acquire failed", it) }
+        }
+
+        /** Идемпотентно снимает мост-блокировку; вызывается сервисом и при отмене. */
+        @Synchronized
+        fun releaseWakeLock() {
+            runCatching {
+                if (wakeLock?.isHeld == true) wakeLock?.release()
+            }
+        }
     }
 }

@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.withLock
 import ru.school.timetable.AppContainer
 import ru.school.timetable.TimetableApp
 import ru.school.timetable.alarm.AlarmContract
+import ru.school.timetable.alarm.AlarmReceiver
 import ru.school.timetable.core.AppLog
 import ru.school.timetable.data.prefs.AppSettings
 import ru.school.timetable.data.prefs.SignalMode
@@ -70,11 +71,17 @@ class TimetableService : Service() {
                 container.applicationScope.launch {
                     runCatching { container.alarmScheduler.scheduleAll() }
                 }
+                AlarmReceiver.releaseWakeLock()
                 stopSelf()
                 return START_NOT_STICKY
             }
             foregroundStarted = true
         }
+
+        // Foreground поднят — мост-блокировка из AlarmReceiver больше не нужна:
+        // foreground-процесс агрессивные прошивки не останавливают между
+        // стартом сервиса и его обработкой.
+        AlarmReceiver.releaseWakeLock()
 
         stopping = false
         scope.launch {
@@ -183,6 +190,7 @@ class TimetableService : Service() {
     private fun stopLiveAndSelf() {
         stopping = true
         foregroundStarted = false
+        AlarmReceiver.releaseWakeLock()
         container.notificationPublisher.cancelLive()
         runCatching {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -194,6 +202,7 @@ class TimetableService : Service() {
         // stopService() не обязан сам убирать foreground-уведомление на всех
         // OEM-прошивках, поэтому чистим явно.
         foregroundStarted = false
+        AlarmReceiver.releaseWakeLock()
         runCatching { container.notificationPublisher.cancelLive() }
         runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
         scope.cancel()
