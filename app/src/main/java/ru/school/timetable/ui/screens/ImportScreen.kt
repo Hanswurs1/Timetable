@@ -70,7 +70,9 @@ fun ImportScreen(
     val parsed = remember(text, defaultDay) { parser.parse(text, defaultDay) }
     var targetName by rememberSaveable { mutableStateOf(ImportTarget.WEEK.name) }
     val target = runCatching { ImportTarget.valueOf(targetName) }.getOrDefault(ImportTarget.WEEK)
-    var dateEpochDay by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
+    var dateEpochDay by rememberSaveable {
+        mutableStateOf(viewModel.timeProvider.today().toEpochDay())
+    }
     val selectedDate = remember(dateEpochDay) { LocalDate.ofEpochDay(dateEpochDay) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }

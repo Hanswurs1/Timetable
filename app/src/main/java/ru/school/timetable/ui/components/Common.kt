@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import ru.school.timetable.R
+import ru.school.timetable.core.TimeProvider
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
@@ -56,16 +57,18 @@ import java.util.Locale
 
 /**
  * Тикает только пока экран RESUMED. В фоне и тем более в уведомлении никаких
- * per-second циклов нет — там работает системный Chronometer.
+ * per-second циклов нет — там работает системный Chronometer. Время берётся
+ * из переданного TimeProvider, поэтому в тестах/на границе суток экран видит
+ * фиксированный/управляемый момент.
  */
 @Composable
-fun rememberNow(): State<Instant> {
-    val now = remember { mutableStateOf(Instant.now()) }
+fun rememberNow(timeProvider: TimeProvider): State<Instant> {
+    val now = remember(timeProvider) { mutableStateOf(timeProvider.now()) }
     val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner) {
+    LaunchedEffect(lifecycleOwner, timeProvider) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
-                now.value = Instant.now()
+                now.value = timeProvider.now()
                 delay(1_000)
             }
         }
@@ -73,7 +76,7 @@ fun rememberNow(): State<Instant> {
     return now
 }
 
-fun formatClock(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): String {
+fun formatClock(instant: Instant, zone: ZoneId): String {
     val time: LocalTime = instant.atZone(zone).toLocalTime()
     return String.format(Locale.ROOT, "%02d:%02d", time.hour, time.minute)
 }

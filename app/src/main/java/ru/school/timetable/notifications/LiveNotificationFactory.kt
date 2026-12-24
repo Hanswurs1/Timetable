@@ -11,6 +11,8 @@ import android.os.Build
 import ru.school.timetable.MainActivity
 import ru.school.timetable.R
 import ru.school.timetable.alarm.NotificationActionReceiver
+import ru.school.timetable.core.SystemTimeProvider
+import ru.school.timetable.core.TimeProvider
 import ru.school.timetable.data.prefs.AccentChoice
 import ru.school.timetable.data.prefs.AppSettings
 import ru.school.timetable.data.prefs.localized
@@ -26,7 +28,10 @@ import java.time.LocalDate
 import kotlin.math.ceil
 
 @SuppressLint("InlinedApi") // CATEGORY_STOPWATCH — строковая константа, безопасна на API 26+.
-class LiveNotificationFactory(private val context: Context) {
+class LiveNotificationFactory(
+    private val context: Context,
+    private val timeProvider: TimeProvider = SystemTimeProvider,
+) {
 
     fun buildLoading(): Notification {
         val builder = platformBuilder()
@@ -51,7 +56,7 @@ class LiveNotificationFactory(private val context: Context) {
     fun buildLive(
         state: DayState,
         settings: AppSettings,
-        now: Instant = Instant.now(),
+        now: Instant = timeProvider.now(),
         homework: List<Homework> = emptyList(),
         profileId: String = "main",
     ): Notification {

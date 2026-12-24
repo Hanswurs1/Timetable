@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.school.timetable.R
+import ru.school.timetable.core.localDateAt
 import ru.school.timetable.domain.ScheduleEngine
 import ru.school.timetable.domain.model.DateOverrideKind
 import ru.school.timetable.domain.model.HolidayRange
@@ -44,6 +45,7 @@ import ru.school.timetable.ui.MainViewModel
 import ru.school.timetable.ui.components.LessonContentDialog
 import ru.school.timetable.ui.components.SectionCard
 import ru.school.timetable.ui.components.formatMinuteOfDay
+import ru.school.timetable.ui.components.rememberNow
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -77,7 +79,9 @@ fun ExceptionsScreen(
     val formatter = remember {
         DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())
     }
-    val today = LocalDate.now()
+    val now by rememberNow(viewModel.timeProvider)
+    val zone = remember(viewModel) { viewModel.timeProvider.zone() }
+    val today = remember(now, zone) { localDateAt(now, zone) }
     val overrides = snapshot.overrides.values
         .filter { !it.date.isBefore(today.minusDays(30)) }
         .sortedBy { it.date }
@@ -152,7 +156,7 @@ fun ExceptionsScreen(
             Button(
                 onClick = {
                     customDraft = CustomDayDraft(
-                        date = LocalDate.now(),
+                        date = today,
                         note = "",
                         lessons = emptyList(),
                         previousDate = null,
@@ -290,6 +294,7 @@ fun ExceptionsScreen(
 
     if (showDayOffDialog) {
         AddDayOffDialog(
+            initialDate = today,
             onDismiss = { showDayOffDialog = false },
             onSave = { date, note ->
                 viewModel.markDateOff(date, note)
@@ -302,6 +307,7 @@ fun ExceptionsScreen(
     if (showHolidayDialog) {
         AddHolidayDialog(
             invalidRangeMessage = msgInvalidRange,
+            initialStart = today,
             onDismiss = { showHolidayDialog = false },
             onSave = { title, start, end ->
                 viewModel.saveHoliday(
@@ -490,10 +496,11 @@ private fun CustomDayDialog(
 
 @Composable
 private fun AddDayOffDialog(
+    initialDate: LocalDate,
     onDismiss: () -> Unit,
     onSave: (LocalDate, String) -> Unit,
 ) {
-    var date by remember { mutableStateOf(LocalDate.now()) }
+    var date by remember { mutableStateOf(initialDate) }
     var note by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -528,12 +535,13 @@ private fun AddDayOffDialog(
 @Composable
 private fun AddHolidayDialog(
     invalidRangeMessage: String,
+    initialStart: LocalDate,
     onDismiss: () -> Unit,
     onSave: (String, LocalDate, LocalDate) -> Unit,
 ) {
     var title by remember { mutableStateOf("") }
-    var start by remember { mutableStateOf(LocalDate.now()) }
-    var end by remember { mutableStateOf(LocalDate.now().plusDays(7)) }
+    var start by remember { mutableStateOf(initialStart) }
+    var end by remember { mutableStateOf(initialStart.plusDays(7)) }
     val invalid = end.isBefore(start)
     AlertDialog(
         onDismissRequest = onDismiss,

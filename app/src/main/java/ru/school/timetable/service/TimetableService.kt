@@ -24,8 +24,6 @@ import ru.school.timetable.data.prefs.AppSettings
 import ru.school.timetable.data.prefs.SignalMode
 import ru.school.timetable.domain.model.SignalKind
 import ru.school.timetable.notifications.NotificationContract
-import java.time.Instant
-import java.time.ZoneId
 
 /**
  * Единственный foreground service приложения.
@@ -91,8 +89,8 @@ class TimetableService : Service() {
             // setAlarmClock сработал в фоне и с каким action).
             container.serviceSupervisor.recordWakeup(action)
             val snapshot = container.snapshotRepository.load()
-            val zone = ZoneId.systemDefault()
-            val now = Instant.now()
+            val zone = container.timeProvider.zone()
+            val now = container.timeProvider.now()
             val insideWindow = container.serviceSupervisor.isInsideWindow(snapshot, now, zone)
 
             // Планируем следующую границу и сигналы в любом случае: если окно

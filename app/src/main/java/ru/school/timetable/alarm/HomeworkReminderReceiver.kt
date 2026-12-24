@@ -21,7 +21,6 @@ import ru.school.timetable.TimetableApp
 import ru.school.timetable.core.AppLog
 import ru.school.timetable.data.prefs.localized
 import ru.school.timetable.notifications.NotificationChannels
-import java.time.LocalDate
 
 /**
  * Показывает одно сводное напоминание о домашних заданиях и сразу переносит
@@ -40,7 +39,7 @@ class HomeworkReminderReceiver : BroadcastReceiver() {
                 if (settings.homeworkRemindersEnabled) {
                     val profiles = app.container.timetableRepository
                         .reminderProfiles(settings.parallelProfileIds)
-                    val today = LocalDate.now()
+                    val today = app.container.timeProvider.today()
                     val localized = context.localized()
                     val content = buildHomeworkReminderContent(
                         profiles = profiles,

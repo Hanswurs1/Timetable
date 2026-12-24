@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import ru.school.timetable.core.SystemTimeProvider
+import ru.school.timetable.core.TimeProvider
 import ru.school.timetable.data.local.BellTimeEntity
 import ru.school.timetable.data.local.DateOverrideEntity
 import ru.school.timetable.data.local.HolidayEntity
@@ -77,6 +79,7 @@ class TimetableRepository(
     private val db: TimetableDatabase,
     private val dao: TimetableDao,
     private val ioDispatcher: CoroutineDispatcher,
+    private val timeProvider: TimeProvider = SystemTimeProvider,
 ) {
 
     val profiles: Flow<List<ScheduleProfile>> = dao.observeProfiles()
@@ -772,7 +775,7 @@ class TimetableRepository(
                 name = name.trim().ifBlank { "Шаблон" },
                 isDayOff = weekday?.isDayOff ?: false,
                 lessonsJson = ScheduleCodec.encodeLessons(lessons),
-                createdAtEpochMillis = System.currentTimeMillis(),
+                createdAtEpochMillis = timeProvider.now().toEpochMilli(),
             ),
         )
     }
@@ -857,7 +860,8 @@ class TimetableRepository(
                 dueEpochDay = item.dueDate.toEpochDay(),
                 done = item.done,
                 kind = item.kind.name,
-                createdAtEpochMillis = existing?.createdAtEpochMillis ?: System.currentTimeMillis(),
+                createdAtEpochMillis = existing?.createdAtEpochMillis
+                    ?: timeProvider.now().toEpochMilli(),
             ),
         )
     }
@@ -874,7 +878,7 @@ class TimetableRepository(
     suspend fun saveNote(note: LessonNote) = withContext(ioDispatcher) {
         val profileId = activeProfileId()
         val existing = dao.getNoteById(note.id)
-        val now = System.currentTimeMillis()
+        val now = timeProvider.now().toEpochMilli()
         dao.upsertNote(
             NoteEntity(
                 id = note.id,
@@ -907,7 +911,7 @@ class TimetableRepository(
                 name = teacher.name.trim(),
                 contact = teacher.contact.trim(),
                 room = teacher.room.trim(),
-                updatedAtEpochMillis = System.currentTimeMillis(),
+                updatedAtEpochMillis = timeProvider.now().toEpochMilli(),
             ),
         )
     }
@@ -955,7 +959,7 @@ class TimetableRepository(
             WeekTemplateEntity(
                 id = id,
                 name = templateName,
-                createdAtEpochMillis = System.currentTimeMillis(),
+                createdAtEpochMillis = timeProvider.now().toEpochMilli(),
                 payloadJson = ScheduleCodec.encodeWeekTemplate(payload),
             ),
         )
@@ -1055,7 +1059,7 @@ class TimetableRepository(
         ScheduleCodec.encode(
             ScheduleBackup(
                 schemaVersion = 4,
-                exportedAtEpochMillis = System.currentTimeMillis(),
+                exportedAtEpochMillis = timeProvider.now().toEpochMilli(),
                 weekdays = weekdays,
                 lessons = lessons,
                 bellTimes = allBells.map {
@@ -1232,7 +1236,7 @@ class TimetableRepository(
                         dueEpochDay = it.dueEpochDay,
                         done = it.done,
                         kind = it.kind,
-                        createdAtEpochMillis = System.currentTimeMillis(),
+                        createdAtEpochMillis = timeProvider.now().toEpochMilli(),
                     )
                 },
             )
@@ -1257,7 +1261,7 @@ class TimetableRepository(
                         name = it.name,
                         contact = it.contact,
                         room = it.room,
-                        updatedAtEpochMillis = System.currentTimeMillis(),
+                        updatedAtEpochMillis = timeProvider.now().toEpochMilli(),
                     ),
                 )
             }
@@ -1320,7 +1324,7 @@ class TimetableRepository(
             alternatingWeeksEnabled = meta?.alternatingWeeksEnabled ?: false,
             weekAStartMonday = meta?.weekAAnchorEpochDay
                 ?.let(LocalDate::ofEpochDay)
-                ?: LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),
+                ?: timeProvider.today().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),
             bellTimes = bellTimes
                 .sortedWith(compareBy({ it.shift.ordinal }, { it.number }, { it.dayOfWeek })),
             profileId = profileId,
@@ -1352,7 +1356,7 @@ class TimetableRepository(
     }
 
     private fun defaultMeta(): ScheduleMetaEntity = ScheduleMetaEntity(
-        weekAAnchorEpochDay = LocalDate.now()
+        weekAAnchorEpochDay = timeProvider.today()
             .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
             .toEpochDay(),
         activeProfileId = DEFAULT_PROFILE_ID,

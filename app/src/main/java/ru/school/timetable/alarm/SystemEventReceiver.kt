@@ -34,7 +34,11 @@ class SystemEventReceiver : BroadcastReceiver() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         scope.launch {
             try {
-                app.container.serviceSupervisor.onSystemEvent()
+                val timeProvider = app.container.timeProvider
+                app.container.serviceSupervisor.onSystemEvent(
+                    now = timeProvider.now(),
+                    zone = timeProvider.zone(),
+                )
             } catch (error: Throwable) {
                 // Boot receiver не должен падать: следующий запуск приложения
                 // или AlarmManager повторит планирование.

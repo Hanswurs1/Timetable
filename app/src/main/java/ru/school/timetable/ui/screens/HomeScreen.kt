@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import ru.school.timetable.R
+import ru.school.timetable.core.localDateAt
 import ru.school.timetable.data.ProfileTimetable
 import ru.school.timetable.domain.CombinedScheduleEngine
 import ru.school.timetable.domain.ScheduleEngine
@@ -108,7 +109,7 @@ fun HomeScreen(
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val allTimetables by viewModel.allTimetables.collectAsStateWithLifecycle()
     val homework by viewModel.homework.collectAsStateWithLifecycle()
-    val now by rememberNow()
+    val now by rememberNow(viewModel.timeProvider)
 
     // Watchdog живого уведомления: раз в 30 секунд сверяем FGS с актуальным
     // окном (например, после убийства сервиса OEM'ом). Работает только пока
@@ -125,7 +126,7 @@ fun HomeScreen(
     }
 
     val context = LocalContext.current
-    val zone = remember { ZoneId.systemDefault() }
+    val zone = remember(viewModel) { viewModel.timeProvider.zone() }
     val fullDateFormatter = remember {
         DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())
     }
@@ -142,6 +143,7 @@ fun HomeScreen(
         CombinedScheduleEngine(snapshot, parallelProfiles.map { it.timetable })
     }
     val state = remember(combinedEngine, now) { combinedEngine.stateAt(now, zone).state }
+    val today = remember(now, zone) { localDateAt(now, zone) }
     var showParallelDialog by rememberSaveable { mutableStateOf(false) }
 
     val notificationGranted = rememberSystemState { notificationsGranted(context) }
@@ -159,7 +161,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            text = state.date.format(fullDateFormatter),
+            text = today.format(fullDateFormatter),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -180,7 +182,7 @@ fun HomeScreen(
 
         HomeworkSummaryCard(
             homework = homework,
-            today = state.date,
+            today = today,
             onOpenHomework = onOpenHomework,
             onOpenAnalytics = onOpenAnalytics,
         )
@@ -244,7 +246,7 @@ fun HomeScreen(
         WeekPagerCard(
             timetable = snapshot,
             allTimetables = allTimetables,
-            today = state.date,
+            today = today,
         )
 
         if (primaryState.kind != DayKind.SCHOOL_DAY || primaryState.phase == Phase.AFTER_SCHOOL) {
@@ -382,8 +384,8 @@ private fun HeroCard(state: DayState, now: Instant, timerPreviewMinutes: Int) {
                     String.format(
                         Locale.getDefault(),
                         "%s – %s",
-                        formatClock(state.segmentStart),
-                        formatClock(state.segmentEnd),
+                        formatClock(state.segmentStart, state.zone),
+                        formatClock(state.segmentEnd, state.zone),
                     )
 
                 else -> null
@@ -529,7 +531,7 @@ private fun NextSchoolCard(state: DayState, weekdays: Array<String>) {
                 R.string.home_next_school_date,
                 weekdays.getOrElse(date.dayOfWeek.value - 1) { "" },
                 date.format(dateFormatter),
-                formatClock(start),
+                formatClock(start, state.zone),
             ),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,

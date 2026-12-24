@@ -4,11 +4,12 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import ru.school.timetable.core.SystemTimeProvider
+import ru.school.timetable.core.TimeProvider
 import ru.school.timetable.data.TimetableRepository
 import ru.school.timetable.data.prefs.SettingsRepository
-import java.time.LocalDate
+import java.time.Instant
 import java.time.ZoneId
-import java.time.ZonedDateTime
 
 /**
  * Один небудильниковый alarm в сутки для напоминания о домашних заданиях.
@@ -22,6 +23,7 @@ class HomeworkReminderScheduler(
     private val context: Context,
     private val settingsRepository: SettingsRepository,
     private val timetableRepository: TimetableRepository,
+    private val timeProvider: TimeProvider = SystemTimeProvider,
 ) {
     fun cancel() {
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
@@ -32,7 +34,7 @@ class HomeworkReminderScheduler(
 
     suspend fun schedule() {
         val settings = settingsRepository.snapshot()
-        val today = LocalDate.now()
+        val today = timeProvider.today()
         val profiles = timetableRepository.reminderProfiles(settings.parallelProfileIds)
         val hasUpcoming = orderedReminderProfiles(
             profiles = profiles,
@@ -46,19 +48,17 @@ class HomeworkReminderScheduler(
             cancel()
             return
         }
-        val minutes = settings.homeworkReminderMinutes
-        val zone = ZoneId.systemDefault()
-        val now = ZonedDateTime.now(zone)
-        var target = now.toLocalDate()
-            .atTime(minutes / 60, minutes % 60)
-            .atZone(zone)
-        if (!target.isAfter(now)) target = target.plusDays(1)
+        val target = nextHomeworkReminderAt(
+            now = timeProvider.now(),
+            zone = timeProvider.zone(),
+            reminderMinutes = settings.homeworkReminderMinutes,
+        )
 
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
         runCatching {
             alarmManager.setAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
-                target.toInstant().toEpochMilli(),
+                target.toEpochMilli(),
                 pendingIntent(PendingIntent.FLAG_UPDATE_CURRENT),
             )
         }
@@ -80,4 +80,21 @@ class HomeworkReminderScheduler(
         const val ACTION_HOMEWORK_REMINDER = "ru.school.timetable.action.HOMEWORK_REMINDER"
         private const val REQUEST_CODE = 3102
     }
+}
+
+/**
+ * Ближайший момент ежедневного напоминания (в минутах от полуночи) строго
+ * после [now]. Если сегодняшнее время уже прошло или совпало с [now], берётся
+ * завтрашний день; расчёт идёт в поясе [zone] из TimeProvider.
+ */
+internal fun nextHomeworkReminderAt(
+    now: Instant,
+    zone: ZoneId,
+    reminderMinutes: Int,
+): Instant {
+    val localNow = now.atZone(zone)
+    val candidate = localNow.toLocalDate()
+        .atTime(reminderMinutes / 60, reminderMinutes % 60)
+        .atZone(zone)
+    return (if (candidate.isAfter(localNow)) candidate else candidate.plusDays(1)).toInstant()
 }

@@ -10,11 +10,12 @@ import kotlinx.coroutines.sync.withLock
 import ru.school.timetable.MainActivity
 import ru.school.timetable.core.AppSnapshot
 import ru.school.timetable.core.SnapshotRepository
+import ru.school.timetable.core.SystemTimeProvider
+import ru.school.timetable.core.TimeProvider
 import ru.school.timetable.domain.model.ActiveWindow
 import ru.school.timetable.domain.model.SignalOccurrence
 import ru.school.timetable.domain.model.SignalRule
 import java.time.Instant
-import java.time.ZoneId
 
 data class PlannedSignal(
     val slot: Int,
@@ -60,6 +61,7 @@ internal fun dedupeSignalsByTime(signals: List<PlannedSignal>): List<PlannedSign
 class AlarmScheduler(
     private val context: Context,
     private val snapshotRepository: SnapshotRepository,
+    private val timeProvider: TimeProvider = SystemTimeProvider,
 ) {
     private val alarmManager: AlarmManager =
         context.getSystemService(AlarmManager::class.java)
@@ -73,13 +75,13 @@ class AlarmScheduler(
             true
         }
 
-    suspend fun plan(now: Instant = Instant.now()): AlarmPlan =
+    suspend fun plan(now: Instant = timeProvider.now()): AlarmPlan =
         buildPlan(now, snapshotRepository.load())
 
     private fun buildPlan(now: Instant, snapshot: AppSnapshot): AlarmPlan {
         val engine = snapshot.engine()
         val combined = snapshot.combinedEngine()
-        val zone = ZoneId.systemDefault()
+        val zone = timeProvider.zone()
         val padding = snapshot.settings.effectiveWindowPaddingMinutes
         val activeWindow = combined.nextActiveWindow(now, zone, padding)
         val boundary = combined.nextNotificationBoundary(now, zone, padding)
@@ -116,7 +118,7 @@ class AlarmScheduler(
     }
 
     suspend fun scheduleAll(
-        now: Instant = Instant.now(),
+        now: Instant = timeProvider.now(),
         immediateIfActive: Boolean = false,
     ): AlarmPlan = scheduleMutex.withLock {
         val plan = buildPlan(now, snapshotRepository.load())

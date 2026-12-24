@@ -39,11 +39,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.school.timetable.R
+import ru.school.timetable.core.TimeProvider
+import ru.school.timetable.core.localDateAt
 import ru.school.timetable.domain.model.LessonNote
 import ru.school.timetable.ui.MainViewModel
 import ru.school.timetable.ui.components.SectionCard
+import ru.school.timetable.ui.components.rememberNow
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -57,6 +59,9 @@ fun NotesScreen(
 ) {
     val timetable by viewModel.timetable.collectAsStateWithLifecycle()
     val notes by viewModel.notes.collectAsStateWithLifecycle()
+    val now by rememberNow(viewModel.timeProvider)
+    val zone = remember(viewModel) { viewModel.timeProvider.zone() }
+    val today = remember(now, zone) { localDateAt(now, zone) }
     var editing by remember { mutableStateOf<LessonNote?>(null) }
     var deleting by remember { mutableStateOf<LessonNote?>(null) }
     val msgSaved = stringResource(R.string.message_note_saved)
@@ -85,10 +90,10 @@ fun NotesScreen(
             onClick = {
                 editing = LessonNote(
                     id = UUID.randomUUID().toString(),
-                    date = LocalDate.now(),
+                    date = today,
                     subject = "",
                     text = "",
-                    updatedAtEpochMillis = System.currentTimeMillis(),
+                    updatedAtEpochMillis = viewModel.timeProvider.now().toEpochMilli(),
                 )
             },
             modifier = Modifier.fillMaxWidth(),
@@ -146,6 +151,7 @@ fun NotesScreen(
         NoteDialog(
             initial = note,
             subjects = subjects,
+            timeProvider = viewModel.timeProvider,
             onDismiss = { editing = null },
             onSave = { updated ->
                 viewModel.saveNote(updated)
@@ -184,6 +190,7 @@ fun NotesScreen(
 private fun NoteDialog(
     initial: LessonNote,
     subjects: List<String>,
+    timeProvider: TimeProvider,
     onDismiss: () -> Unit,
     onSave: (LessonNote) -> Unit,
 ) {
@@ -255,7 +262,7 @@ private fun NoteDialog(
                             subject = subject.trim(),
                             text = text.trim(),
                             date = date,
-                            updatedAtEpochMillis = System.currentTimeMillis(),
+                            updatedAtEpochMillis = timeProvider.now().toEpochMilli(),
                         ),
                     )
                 },

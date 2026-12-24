@@ -9,9 +9,10 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import ru.school.timetable.core.AppSnapshot
 import ru.school.timetable.core.SnapshotRepository
+import ru.school.timetable.core.SystemTimeProvider
+import ru.school.timetable.core.TimeProvider
 import ru.school.timetable.domain.model.DayState
 import java.time.Instant
-import java.time.ZoneId
 
 data class PreparedLiveNotification(
     val notification: Notification,
@@ -24,10 +25,11 @@ class NotificationPublisher(
     private val context: Context,
     private val snapshotRepository: SnapshotRepository,
     private val factory: LiveNotificationFactory,
+    private val timeProvider: TimeProvider = SystemTimeProvider,
 ) {
-    suspend fun prepare(now: Instant = Instant.now()): PreparedLiveNotification {
+    suspend fun prepare(now: Instant = timeProvider.now()): PreparedLiveNotification {
         val snapshot = snapshotRepository.load()
-        val display = snapshot.combinedEngine().stateAt(now, ZoneId.systemDefault())
+        val display = snapshot.combinedEngine().stateAt(now, timeProvider.zone())
         return PreparedLiveNotification(
             factory.buildLive(
                 state = display.state,
@@ -42,7 +44,7 @@ class NotificationPublisher(
         )
     }
 
-    suspend fun publishLatest(now: Instant = Instant.now()): PreparedLiveNotification {
+    suspend fun publishLatest(now: Instant = timeProvider.now()): PreparedLiveNotification {
         val prepared = prepare(now)
         post(prepared.notification)
         return prepared

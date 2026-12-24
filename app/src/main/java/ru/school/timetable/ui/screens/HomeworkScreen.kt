@@ -46,10 +46,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.school.timetable.R
+import ru.school.timetable.core.localDateAt
 import ru.school.timetable.domain.model.Homework
 import ru.school.timetable.domain.model.HomeworkKind
 import ru.school.timetable.ui.MainViewModel
 import ru.school.timetable.ui.components.SectionCard
+import ru.school.timetable.ui.components.rememberNow
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -66,7 +68,9 @@ fun HomeworkScreen(
 ) {
     val timetable by viewModel.timetable.collectAsStateWithLifecycle()
     val homework by viewModel.homework.collectAsStateWithLifecycle()
-    val today = LocalDate.now()
+    val now by rememberNow(viewModel.timeProvider)
+    val zone = remember(viewModel) { viewModel.timeProvider.zone() }
+    val today = remember(now, zone) { localDateAt(now, zone) }
     var editing by remember { mutableStateOf<Homework?>(null) }
     var deleting by remember { mutableStateOf<Homework?>(null) }
     val msgSaved = stringResource(R.string.message_homework_saved)
@@ -157,6 +161,7 @@ fun HomeworkScreen(
         HomeworkDialog(
             initial = item,
             subjects = subjects,
+            today = today,
             onDismiss = { editing = null },
             onSave = { updated ->
                 viewModel.saveHomework(updated)
@@ -283,6 +288,7 @@ private fun kindLabel(kind: HomeworkKind): String = when (kind) {
 private fun HomeworkDialog(
     initial: Homework,
     subjects: List<String>,
+    today: LocalDate,
     onDismiss: () -> Unit,
     onSave: (Homework) -> Unit,
 ) {
@@ -343,7 +349,7 @@ private fun HomeworkDialog(
                         stringResource(R.string.homework_due) + ": " +
                             dueLabel(
                                 initial.copy(dueDate = dueDate),
-                                LocalDate.now(),
+                                today,
                             ),
                     )
                 }

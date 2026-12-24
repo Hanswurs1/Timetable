@@ -7,13 +7,14 @@ import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
 import ru.school.timetable.R
+import ru.school.timetable.core.SystemTimeProvider
+import ru.school.timetable.core.TimeProvider
 import ru.school.timetable.data.prefs.localized
 import ru.school.timetable.domain.ScheduleEngine
 import ru.school.timetable.domain.model.Timetable
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZoneId
 
 /**
  * Локальная интеграция с календарём устройства. Сеть не используется:
@@ -37,6 +38,7 @@ object CalendarSync {
         context: Context,
         timetable: Timetable,
         days: Int = 14,
+        timeProvider: TimeProvider = SystemTimeProvider,
     ): Int {
         require(hasPermission(context)) { "Calendar permission is not granted" }
         val calendarId = writableCalendarId(context) ?: return 0
@@ -51,8 +53,8 @@ object CalendarSync {
         }
 
         val engine = ScheduleEngine(timetable)
-        val zone = ZoneId.systemDefault()
-        val today = LocalDate.now()
+        val zone = timeProvider.zone()
+        val today = timeProvider.today()
         val localized = context.localized()
         var created = 0
         for (offset in 0 until days.coerceIn(1, 60)) {

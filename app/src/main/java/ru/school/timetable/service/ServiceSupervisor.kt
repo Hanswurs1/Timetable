@@ -19,6 +19,8 @@ import ru.school.timetable.alarm.HomeworkReminderScheduler
 import ru.school.timetable.core.AppLog
 import ru.school.timetable.core.AppSnapshot
 import ru.school.timetable.core.SnapshotRepository
+import ru.school.timetable.core.SystemTimeProvider
+import ru.school.timetable.core.TimeProvider
 import ru.school.timetable.data.TimetableRepository
 import ru.school.timetable.data.prefs.SettingsRepository
 import ru.school.timetable.domain.model.ActiveWindow
@@ -48,6 +50,7 @@ class ServiceSupervisor(
     private val alarmScheduler: AlarmScheduler,
     private val homeworkReminderScheduler: HomeworkReminderScheduler,
     private val notificationPublisher: NotificationPublisher,
+    private val timeProvider: TimeProvider = SystemTimeProvider,
     private val elapsedRealtime: () -> Long = { SystemClock.elapsedRealtime() },
 ) {
     private val lock = Any()
@@ -73,8 +76,8 @@ class ServiceSupervisor(
 
     fun activeWindow(
         snapshot: AppSnapshot,
-        now: Instant,
-        zone: ZoneId = ZoneId.systemDefault(),
+        now: Instant = timeProvider.now(),
+        zone: ZoneId = timeProvider.zone(),
     ): ActiveWindow? = snapshot.combinedEngine().nextActiveWindow(
         after = now,
         zone = zone,
@@ -83,8 +86,8 @@ class ServiceSupervisor(
 
     fun isInsideWindow(
         snapshot: AppSnapshot,
-        now: Instant,
-        zone: ZoneId = ZoneId.systemDefault(),
+        now: Instant = timeProvider.now(),
+        zone: ZoneId = timeProvider.zone(),
     ): Boolean = activeWindow(snapshot, now, zone)?.contains(now) == true
 
     // --- Политика восстановления и приведения сервиса к окну ---
@@ -94,8 +97,8 @@ class ServiceSupervisor(
      * FGS с активным окном, не пересобирая alarm-план.
      */
     suspend fun ensureLiveService(
-        now: Instant = Instant.now(),
-        zone: ZoneId = ZoneId.systemDefault(),
+        now: Instant = timeProvider.now(),
+        zone: ZoneId = timeProvider.zone(),
     ) = reconcile(now = now, zone = zone)
 
     /**
@@ -106,8 +109,8 @@ class ServiceSupervisor(
      */
     suspend fun onScheduleChanged(
         immediate: Boolean,
-        now: Instant = Instant.now(),
-        zone: ZoneId = ZoneId.systemDefault(),
+        now: Instant = timeProvider.now(),
+        zone: ZoneId = timeProvider.zone(),
     ) {
         alarmScheduler.scheduleAll(now = now, immediateIfActive = immediate)
         homeworkReminderScheduler.schedule()
@@ -120,8 +123,8 @@ class ServiceSupervisor(
      * (или [forceStart] для явного действия пользователя).
      */
     suspend fun reconcile(
-        now: Instant = Instant.now(),
-        zone: ZoneId = ZoneId.systemDefault(),
+        now: Instant = timeProvider.now(),
+        zone: ZoneId = timeProvider.zone(),
         forceStart: Boolean = false,
     ) {
         val snapshot = snapshotRepository.load()
@@ -153,8 +156,8 @@ class ServiceSupervisor(
      * отсюда) и гасит сервис, если окно уже закрыто.
      */
     suspend fun onSystemEvent(
-        now: Instant = Instant.now(),
-        zone: ZoneId = ZoneId.systemDefault(),
+        now: Instant = timeProvider.now(),
+        zone: ZoneId = timeProvider.zone(),
     ) {
         timetableRepository.ensureInitialized()
         alarmScheduler.scheduleAll(now = now, immediateIfActive = true)
@@ -249,7 +252,7 @@ class ServiceSupervisor(
      * отменяет прежнюю остановку, отмечает фактический запуск и будит
      * ожидающие broadcast'ы AlarmReceiver.
      */
-    fun onServiceStarted(now: Instant = Instant.now()) {
+    fun onServiceStarted(now: Instant = timeProvider.now()) {
         stopping = false
         serviceRunning = true
         synchronized(lock) { lastRaiseAt = now }
@@ -278,7 +281,7 @@ class ServiceSupervisor(
     fun recordWakeup(action: String) {
         context.getSharedPreferences(DIAG_PREFS, Context.MODE_PRIVATE)
             .edit()
-            .putLong(KEY_LAST_WAKEUP_MS, System.currentTimeMillis())
+            .putLong(KEY_LAST_WAKEUP_MS, timeProvider.now().toEpochMilli())
             .putString(KEY_LAST_WAKEUP_ACTION, action)
             .apply()
     }

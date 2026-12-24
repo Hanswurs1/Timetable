@@ -72,6 +72,7 @@ fun DiagnosticsScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val zone = remember(viewModel) { viewModel.timeProvider.zone() }
     val dateFormatter = remember {
         DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(Locale.getDefault())
     }
@@ -354,8 +355,9 @@ fun DiagnosticsScreen(
                     )
                     DiagnosticLine(
                         label = stringResource(R.string.diagnostics_next_boundary),
-                        value = snapshot.plan.boundaryAt?.let { formatDateTime(it, dateFormatter) }
-                            ?: stringResource(R.string.diagnostics_none),
+                        value = snapshot.plan.boundaryAt?.let {
+                            formatDateTime(it, dateFormatter, zone)
+                        } ?: stringResource(R.string.diagnostics_none),
                     )
                     val window = snapshot.plan.activeWindow
                     DiagnosticLine(
@@ -363,8 +365,8 @@ fun DiagnosticsScreen(
                         value = if (window == null) {
                             stringResource(R.string.diagnostics_none)
                         } else {
-                            "${formatDateTime(window.start, dateFormatter)} – " +
-                                formatDateTime(window.end, dateFormatter)
+                            "${formatDateTime(window.start, dateFormatter, zone)} – " +
+                                formatDateTime(window.end, dateFormatter, zone)
                         },
                     )
                     DiagnosticLine(
@@ -406,7 +408,11 @@ fun DiagnosticsScreen(
                                     kind,
                                     planned.rule.offsetMinutes,
                                 ),
-                                value = formatDateTime(planned.occurrence.time, dateFormatter),
+                                value = formatDateTime(
+                                    planned.occurrence.time,
+                                    dateFormatter,
+                                    zone,
+                                ),
                             )
                         }
                     }
@@ -418,7 +424,7 @@ fun DiagnosticsScreen(
             val lastWakeupText = lastWakeupMs?.let { millis ->
                 stringResource(
                     R.string.diagnostics_last_wakeup_value,
-                    formatDateTime(Instant.ofEpochMilli(millis), dateFormatter),
+                    formatDateTime(Instant.ofEpochMilli(millis), dateFormatter, zone),
                     lastWakeupAction.orEmpty(),
                 )
             } ?: stringResource(R.string.diagnostics_last_wakeup_none)
@@ -514,7 +520,7 @@ fun DiagnosticsScreen(
                 logEntries.forEach { entry ->
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "${formatLogTime(entry.timeMillis)} · " +
+                            text = "${formatLogTime(entry.timeMillis, zone)} · " +
                                 "${entry.level.name} · ${entry.tag}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -583,16 +589,19 @@ private fun DiagnosticStackedLine(label: String, value: String) {
     }
 }
 
-private fun formatDateTime(instant: Instant, formatter: DateTimeFormatter): String {
-    val zone = ZoneId.systemDefault()
+private fun formatDateTime(
+    instant: Instant,
+    formatter: DateTimeFormatter,
+    zone: ZoneId,
+): String {
     val date = instant.atZone(zone).toLocalDate()
-    return "${date.format(formatter)} ${formatClock(instant)}"
+    return "${date.format(formatter)} ${formatClock(instant, zone)}"
 }
 
-private fun formatLogTime(millis: Long): String {
+private fun formatLogTime(millis: Long, zone: ZoneId): String {
     val formatter = DateTimeFormatter.ofPattern("HH:mm:ss")
     return Instant.ofEpochMilli(millis)
-        .atZone(ZoneId.systemDefault())
+        .atZone(zone)
         .toLocalTime()
         .format(formatter)
 }

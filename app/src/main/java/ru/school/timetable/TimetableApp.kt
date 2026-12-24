@@ -15,6 +15,8 @@ import kotlinx.coroutines.SupervisorJob
 import ru.school.timetable.alarm.AlarmScheduler
 import ru.school.timetable.alarm.HomeworkReminderScheduler
 import ru.school.timetable.core.SnapshotRepository
+import ru.school.timetable.core.SystemTimeProvider
+import ru.school.timetable.core.TimeProvider
 import ru.school.timetable.data.TimetableRepository
 import ru.school.timetable.data.local.TimetableDatabase
 import ru.school.timetable.data.prefs.AppLocale
@@ -30,7 +32,10 @@ import ru.school.timetable.service.SignalPlayer
  * а явные зависимости проще проверить и невозможно случайно запустить сетевой
  * или фоновый компонент.
  */
-class AppContainer(context: Context) {
+class AppContainer(
+    context: Context,
+    val timeProvider: TimeProvider = SystemTimeProvider,
+) {
     private val appContext = context.applicationContext
     val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
@@ -40,20 +45,23 @@ class AppContainer(context: Context) {
         db = database,
         dao = database.timetableDao(),
         ioDispatcher = ioDispatcher,
+        timeProvider = timeProvider,
     )
     val settingsRepository = SettingsRepository(appContext)
     val snapshotRepository = SnapshotRepository(timetableRepository, settingsRepository)
-    val notificationFactory = LiveNotificationFactory(appContext)
+    val notificationFactory = LiveNotificationFactory(appContext, timeProvider)
     val notificationPublisher = NotificationPublisher(
         context = appContext,
         snapshotRepository = snapshotRepository,
         factory = notificationFactory,
+        timeProvider = timeProvider,
     )
-    val alarmScheduler = AlarmScheduler(appContext, snapshotRepository)
+    val alarmScheduler = AlarmScheduler(appContext, snapshotRepository, timeProvider)
     val homeworkReminderScheduler = HomeworkReminderScheduler(
         appContext,
         settingsRepository,
         timetableRepository,
+        timeProvider,
     )
     val signalPlayer = SignalPlayer(appContext)
     val serviceSupervisor = ServiceSupervisor(
@@ -65,6 +73,7 @@ class AppContainer(context: Context) {
         alarmScheduler = alarmScheduler,
         homeworkReminderScheduler = homeworkReminderScheduler,
         notificationPublisher = notificationPublisher,
+        timeProvider = timeProvider,
     )
 }
 

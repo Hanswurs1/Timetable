@@ -39,8 +39,6 @@ import ru.school.timetable.domain.model.WeekTemplate
 import ru.school.timetable.ui.MainViewModel
 import ru.school.timetable.ui.components.SectionCard
 import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -63,7 +61,7 @@ fun WeekTemplatesScreen(
     val createdAtFormatter = remember {
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
     }
-    val zone = remember { ZoneId.systemDefault() }
+    val zone = remember(viewModel) { viewModel.timeProvider.zone() }
 
     var showSaveDialog by rememberSaveable { mutableStateOf(false) }
     var saveName by rememberSaveable { mutableStateOf("") }
@@ -83,7 +81,7 @@ fun WeekTemplatesScreen(
         )
         Button(
             onClick = {
-                saveName = dateFormatter.format(LocalDate.now())
+                saveName = dateFormatter.format(viewModel.timeProvider.today())
                 showSaveDialog = true
             },
             modifier = Modifier.fillMaxWidth(),

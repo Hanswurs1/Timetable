@@ -16,6 +16,7 @@ import ru.school.timetable.TimetableApp
 import ru.school.timetable.alarm.AlarmPlan
 import ru.school.timetable.core.AppLog
 import ru.school.timetable.core.AppSnapshot
+import ru.school.timetable.core.TimeProvider
 import ru.school.timetable.data.DayTemplate
 import ru.school.timetable.data.ProfileTimetable
 import ru.school.timetable.data.prefs.AccentChoice
@@ -39,7 +40,6 @@ import ru.school.timetable.domain.model.WeekTemplate
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 
 data class DiagnosticsUiData(
     val snapshot: AppSnapshot,
@@ -54,7 +54,10 @@ data class DiagnosticsUiData(
  * здесь, а в AlarmScheduler/TimetableService; эта VM только сохраняет данные и
  * пересобирает план после изменений. Никаких таймеров в фоне нет.
  */
-class MainViewModel(private val app: TimetableApp) : ViewModel() {
+class MainViewModel(
+    private val app: TimetableApp,
+    val timeProvider: TimeProvider = app.container.timeProvider,
+) : ViewModel() {
 
     private val container = app.container
     private val timetableRepository = container.timetableRepository
@@ -540,14 +543,15 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
             .onFailure { AppLog.w(TAG, "Rescheduling homework reminder failed", it) }
     }
 
-    suspend fun buildDiagnostics(now: Instant = Instant.now()): DiagnosticsUiData =
+    suspend fun buildDiagnostics(now: Instant = timeProvider.now()): DiagnosticsUiData =
         withContext(Dispatchers.IO) {
             val snapshot = container.snapshotRepository.load()
             val engine = snapshot.engine()
+            val zone = timeProvider.zone()
             val plan = container.alarmScheduler.plan(now)
             val schoolDate = plan.activeWindow?.date
-                ?: engine.nextSchoolStart(now, ZoneId.systemDefault())
-                    ?.atZone(ZoneId.systemDefault())
+                ?: engine.nextSchoolStart(now, zone)
+                    ?.atZone(zone)
                     ?.toLocalDate()
             val lessonCount = schoolDate?.let { engine.effectiveDay(it).lessons.size } ?: 0
             val settings = snapshot.settings

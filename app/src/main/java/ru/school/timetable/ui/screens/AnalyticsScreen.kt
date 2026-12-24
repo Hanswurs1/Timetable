@@ -27,13 +27,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.school.timetable.R
+import ru.school.timetable.core.localDateAt
 import ru.school.timetable.domain.ScheduleEngine
 import ru.school.timetable.domain.model.DaySchedule
 import ru.school.timetable.domain.model.WeekParity
 import ru.school.timetable.ui.MainViewModel
 import ru.school.timetable.ui.components.SectionCard
+import ru.school.timetable.ui.components.rememberNow
 import java.time.DayOfWeek
-import java.time.LocalDate
 
 @Composable
 fun AnalyticsScreen(viewModel: MainViewModel) {
@@ -42,7 +43,9 @@ fun AnalyticsScreen(viewModel: MainViewModel) {
     val weekdays = stringArrayResource(R.array.weekdays_short)
     val snapshot = timetable ?: return
     val engine = remember(snapshot) { ScheduleEngine(snapshot) }
-    val today = LocalDate.now()
+    val now by rememberNow(viewModel.timeProvider)
+    val zone = remember(viewModel) { viewModel.timeProvider.zone() }
+    val today = remember(now, zone) { localDateAt(now, zone) }
     val parity = engine.parityFor(today)
 
     val days = remember(snapshot, parity) {

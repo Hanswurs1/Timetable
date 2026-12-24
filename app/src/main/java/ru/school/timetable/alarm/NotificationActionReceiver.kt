@@ -56,10 +56,19 @@ class NotificationActionReceiver : BroadcastReceiver() {
         scope.launch {
             try {
                 if (!mutation(app)) return@launch
-                app.container.alarmScheduler.scheduleAll(immediateIfActive = true)
+                val timeProvider = app.container.timeProvider
+                val now = timeProvider.now()
+                app.container.alarmScheduler.scheduleAll(
+                    now = now,
+                    immediateIfActive = true,
+                )
                 // Действие пользователя: сервис обновляется сразу внутри окна
                 // или гасится, если правка закрыла текущее окно.
-                app.container.serviceSupervisor.reconcile(forceStart = true)
+                app.container.serviceSupervisor.reconcile(
+                    now = now,
+                    zone = timeProvider.zone(),
+                    forceStart = true,
+                )
             } catch (error: Throwable) {
                 // Действие из уведомления best-effort: не роняем процесс, но
                 // оставляем след в logcat для диагностики.
