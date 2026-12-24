@@ -9,7 +9,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import ru.school.timetable.TimetableApp
 import ru.school.timetable.core.AppLog
 import ru.school.timetable.service.TimetableService
@@ -54,16 +58,38 @@ class AlarmReceiver : BroadcastReceiver() {
                 )
             }
         }
+        val startVersion = serviceStartedVersion.value
         val started = runCatching {
             ContextCompat.startForegroundService(context, serviceIntent)
             true
         }.getOrDefault(false)
 
-        if (!started) {
+        if (started) {
+            // На холодном старте не отдаём broadcast-окно сразу после
+            // startForegroundService(): процесс может быть заморожен до входа
+            // в TimetableService.onStartCommand(). Ждём сигнал onServiceStarted
+            // либо короткий таймаут, чтобы не держать receiver дольше нужного.
+            awaitServiceStart(startVersion)
+        } else {
             // OEM заблокировал старт FGS. Планируем следующую границу из receiver'а,
             // но БЕЗ immediate-повтора: иначе запрет на старт FGS превратился бы
             // в цикл пробуждений каждые 2 секунды.
             rescheduleInBackground(context)
+        }
+    }
+
+    private fun awaitServiceStart(startVersion: Long) {
+        val pendingResult = goAsync()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        scope.launch {
+            try {
+                withTimeoutOrNull(SERVICE_START_WAIT_MS) {
+                    serviceStartedVersion.first { it != startVersion }
+                }
+            } finally {
+                pendingResult.finish()
+                scope.cancel()
+            }
         }
     }
 
@@ -93,7 +119,18 @@ class AlarmReceiver : BroadcastReceiver() {
         /** Жёсткий потолок §0: мост между receiver и сервисом — не дольше 10 секунд. */
         private const val WAKE_LOCK_TIMEOUT_MS = 10_000L
 
+        /** Максимальное удержание broadcast-окна до входа сервиса в onStartCommand. */
+        private const val SERVICE_START_WAIT_MS = 400L
+
         private var wakeLock: PowerManager.WakeLock? = null
+
+        /** Растёт при каждом успешном старте сервиса; будит ожидающие broadcast'ы. */
+        private val serviceStartedVersion = MutableStateFlow(0L)
+
+        /** Вызывается TimetableService сразу после успешного showForeground(). */
+        fun onServiceStarted() {
+            serviceStartedVersion.update { it + 1L }
+        }
 
         /**
          * Захватывает общий wake lock перед стартом сервиса. Повторный захват

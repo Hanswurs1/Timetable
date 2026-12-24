@@ -125,14 +125,16 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
         }
         // Любое изменение расписания или настроек пересобирает alarm-план и
         // приводит FGS в соответствие с актуальным окном. Collect идёт только
-        // пока процесс/VM живы; это не фоновый цикл. immediateIfActive=true
-        // гарантирует, что правка «день в день» не ждёт следующей границы.
+        // пока процесс/VM живы; это не фоновый цикл. immediate=false: UI-флаги
+        // (тема, язык, batteryOptimizationConfirmed) не должны перезаписывать
+        // активный setAlarmClock на now + 2s; immediate=true остаётся у явных
+        // правок расписания (mutateSchedule) и импорта резервной копии.
         viewModelScope.launch {
             combine(
                 timetableRepository.timetable,
                 settingsRepository.settings,
             ) { _, _ -> Unit }.collect {
-                runCatching { refreshLiveState(immediate = true) }
+                runCatching { refreshLiveState(immediate = false) }
                     .onFailure { AppLog.w(TAG, "Live refresh after flow change failed", it) }
             }
         }
@@ -542,6 +544,15 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
     fun updateParallelHomeworkReminders(value: Boolean) = viewModelScope.launch {
         settingsRepository.setParallelHomeworkRemindersEnabled(value)
         rescheduleHomeworkReminder()
+    }
+
+    /**
+     * Пользователь открыл системные настройки батареи и подтвердил исключение.
+     * Флаг нужен прошивкам, где системный isIgnoringBatteryOptimizations не
+     * обновляется даже после выдачи разрешения (иначе настройка вечно красная).
+     */
+    fun updateBatteryOptimizationConfirmed(value: Boolean) = viewModelScope.launch {
+        settingsRepository.setBatteryOptimizationConfirmed(value)
     }
 
     private suspend fun rescheduleHomeworkReminder() {

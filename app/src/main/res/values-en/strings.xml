@@ -65,6 +65,9 @@
     <string name="battery_text">Some firmware delays alarms. Allow the app to run without battery optimization.</string>
     <string name="battery_granted">The app is exempt from battery optimization.</string>
     <string name="battery_action">Exempt from optimization</string>
+    <string name="battery_action_reopen">Open settings again</string>
+    <string name="battery_confirmed_system_off">Confirmed manually, but the system still reports optimization. Check the toggle in app settings.</string>
+    <string name="battery_app_details_action">App settings (Auto-launch / Background)</string>
 
     <string name="home_permissions_title">Needs attention</string>
     <string name="home_edit_schedule">Edit schedule</string>
@@ -266,10 +269,16 @@
     <string name="diagnostics_exact_no">Not granted — timing is not guaranteed</string>
     <string name="diagnostics_battery_ok">Exempt from optimization</string>
     <string name="diagnostics_battery_no">May delay alarms</string>
+    <string name="diagnostics_battery_confirmed">Confirmed manually; firmware may hide the status</string>
+    <string name="diagnostics_battery_confirmed_note">You already opened the battery settings and confirmed the exemption. Some firmware (ColorOS, MIUI, etc.) does not update the system Doze status even with background-work permission granted, so this may keep showing as not exempted.</string>
+    <string name="diagnostics_oem_battery_hint">On this firmware enable both toggles: 1) “No restrictions / Don’t optimize” in battery optimization (the exclusion button); 2) “Auto-launch / Background activity” in the app details screen (the app settings button).</string>
     <string name="diagnostics_alarms">Alarm plan</string>
     <string name="diagnostics_loading">Loading plan…</string>
     <string name="diagnostics_load_failed">Could not build the plan. Check the schedule.</string>
     <string name="diagnostics_next_boundary">Next boundary</string>
+    <string name="diagnostics_last_wakeup">Last service wakeup</string>
+    <string name="diagnostics_last_wakeup_none">Not started yet</string>
+    <string name="diagnostics_last_wakeup_value">%1$s · %2$s</string>
     <string name="diagnostics_window">Active window</string>
     <string name="diagnostics_none">None</string>
     <string name="diagnostics_signal_count">Signals in the nearest plan</string>

@@ -1,6 +1,7 @@
 package ru.school.timetable.ui.screens
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -38,14 +39,18 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.school.timetable.R
 import ru.school.timetable.domain.model.SignalKind
+import ru.school.timetable.service.TimetableService
 import ru.school.timetable.ui.DiagnosticsUiData
 import ru.school.timetable.ui.MainViewModel
 import ru.school.timetable.ui.components.SectionCard
 import ru.school.timetable.ui.components.StateCheck
 import ru.school.timetable.ui.components.batteryOptimizationIgnored
-import ru.school.timetable.ui.components.batteryOptimizationIntent
+import ru.school.timetable.ui.components.isAggressiveOem
+import ru.school.timetable.ui.components.openApplicationDetailsSettings
+import ru.school.timetable.ui.components.openBatteryOptimizationSettings
 import ru.school.timetable.ui.components.exactAlarmSettingsIntent
 import ru.school.timetable.ui.components.exactAlarmsGranted
 import ru.school.timetable.ui.components.formatClock
@@ -75,7 +80,18 @@ fun DiagnosticsScreen(
     val notificationGranted = rememberSystemState { notificationsGranted(context) }
     val exactGranted = rememberSystemState { exactAlarmsGranted(context) }
     val batteryIgnored = rememberSystemState { batteryOptimizationIgnored(context) }
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     var refreshTick by remember { mutableIntStateOf(0) }
+    val serviceDiagPrefs = remember(context) {
+        context.getSharedPreferences(TimetableService.DIAG_PREFS, Context.MODE_PRIVATE)
+    }
+    val lastWakeupMs = remember(refreshTick) {
+        serviceDiagPrefs.getLong(TimetableService.KEY_LAST_WAKEUP_MS, 0L)
+            .takeIf { it > 0L }
+    }
+    val lastWakeupAction = remember(refreshTick) {
+        serviceDiagPrefs.getString(TimetableService.KEY_LAST_WAKEUP_ACTION, null)
+    }
     var data by remember { mutableStateOf<DiagnosticsUiData?>(null) }
     var loading by remember { mutableStateOf(true) }
     var testing by remember { mutableStateOf(false) }
@@ -226,22 +242,61 @@ fun DiagnosticsScreen(
                     Text(stringResource(R.string.permission_exact_action))
                 }
             }
+            // Диагностика показывает честный системный статус. Если пользователь
+            // уже подтвердил исключение вручную, а прошивка (ColorOS/MIUI) флаг не
+            // обновила, объясняем это и не блокируем бесконечным предупреждением:
+            // компактная кнопка повторного открытия настроек остаётся доступной.
+            val batteryConfirmed = settings.batteryOptimizationConfirmed
             StateCheck(
                 title = stringResource(R.string.diagnostics_battery),
                 ok = batteryIgnored,
                 detail = stringResource(
-                    if (batteryIgnored) R.string.diagnostics_battery_ok
-                    else R.string.diagnostics_battery_no,
+                    when {
+                        batteryIgnored -> R.string.diagnostics_battery_ok
+                        batteryConfirmed -> R.string.diagnostics_battery_confirmed
+                        else -> R.string.diagnostics_battery_no
+                    },
                 ),
             )
+            if (isAggressiveOem() && !batteryIgnored) {
+                Text(
+                    text = stringResource(R.string.diagnostics_oem_battery_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (batteryConfirmed && !batteryIgnored) {
+                Text(
+                    text = stringResource(R.string.diagnostics_battery_confirmed_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (!batteryIgnored) {
                 OutlinedButton(
                     onClick = {
-                        runCatching { context.startActivity(batteryOptimizationIntent(context)) }
+                        viewModel.updateBatteryOptimizationConfirmed(true)
+                        openBatteryOptimizationSettings(context)
                     },
                 ) {
-                    Text(stringResource(R.string.battery_action))
+                    Text(
+                        stringResource(
+                            if (batteryConfirmed) {
+                                R.string.battery_action_reopen
+                            } else {
+                                R.string.battery_action
+                            },
+                        ),
+                    )
                 }
+            }
+            // Отдельный OEM-тумблер: автозапуск и «без ограничений» для фоновой
+            // работы на ColorOS/MIUI/HyperOS/OneUI живут в карточке приложения,
+            // а не в системном диалоге исключения из оптимизации.
+            OutlinedButton(
+                onClick = { openApplicationDetailsSettings(context) },
+            ) {
+                Text(stringResource(R.string.battery_app_details_action))
             }
         }
 
@@ -332,6 +387,17 @@ fun DiagnosticsScreen(
                     }
                 }
             }
+            val lastWakeupText = lastWakeupMs?.let { millis ->
+                stringResource(
+                    R.string.diagnostics_last_wakeup_value,
+                    formatDateTime(Instant.ofEpochMilli(millis), dateFormatter),
+                    lastWakeupAction.orEmpty(),
+                )
+            } ?: stringResource(R.string.diagnostics_last_wakeup_none)
+            DiagnosticStackedLine(
+                label = stringResource(R.string.diagnostics_last_wakeup),
+                value = lastWakeupText,
+            )
         }
 
         SectionCard(title = stringResource(R.string.diagnostics_energy)) {
@@ -416,6 +482,25 @@ private fun DiagnosticLine(label: String, value: String) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun DiagnosticStackedLine(label: String, value: String) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
             text = value,

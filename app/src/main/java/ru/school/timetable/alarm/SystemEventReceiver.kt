@@ -19,6 +19,12 @@ import java.time.ZoneId
  * если сейчас идёт урок, scheduleAll(immediateIfActive = true) ставит точный
  * alarm через 2 секунды, и уже он стартует сервис — так соблюдается и системное
  * ограничение, и требование «FGS только по alarm».
+ *
+ * POWER_CONNECTED/QUICKBOOT_POWERON восстанавливают alarm'ы, если агрессивная
+ * прошивка убила процесс или очистила AlarmManager в глубоком сне: подключение
+ * зарядки — момент, когда система гарантированно снимает Doze. USER_PRESENT
+ * манифестный receiver на Android 8+ не получает, поэтому ветка оставлена для
+ * полноты, а основной путь разблокировки — динамический receiver в TimetableApp.
  */
 class SystemEventReceiver : BroadcastReceiver() {
 
@@ -51,7 +57,7 @@ class SystemEventReceiver : BroadcastReceiver() {
             } catch (error: Throwable) {
                 // Boot receiver не должен падать: следующий запуск приложения
                 // или AlarmManager повторит планирование.
-                AppLog.w(TAG, "Boot/time-change reschedule failed", error)
+                AppLog.w(TAG, "System event reschedule failed", error)
             } finally {
                 pendingResult.finish()
                 scope.cancel()
@@ -65,12 +71,17 @@ class SystemEventReceiver : BroadcastReceiver() {
         const val ACTION_EXACT_ALARM_PERMISSION_CHANGED =
             "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
 
+        const val ACTION_QUICKBOOT_POWERON = "android.intent.action.QUICKBOOT_POWERON"
+
         val HANDLED_ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_DATE_CHANGED,
+            Intent.ACTION_USER_PRESENT,
+            Intent.ACTION_POWER_CONNECTED,
+            ACTION_QUICKBOOT_POWERON,
             ACTION_EXACT_ALARM_PERMISSION_CHANGED,
         )
     }

@@ -77,11 +77,9 @@ class TimetableService : Service() {
             }
             foregroundStarted = true
         }
-
-        // Foreground поднят — мост-блокировка из AlarmReceiver больше не нужна:
-        // foreground-процесс агрессивные прошивки не останавливают между
-        // стартом сервиса и его обработкой.
-        AlarmReceiver.releaseWakeLock()
+        // Сообщаем AlarmReceiver, что сервис реально вошёл в onStartCommand и
+        // поднял foreground: broadcast-окно можно закрывать, не дожидаясь 400 мс.
+        AlarmReceiver.onServiceStarted()
 
         stopping = false
         scope.launch {
@@ -93,8 +91,10 @@ class TimetableService : Service() {
     }
 
     private suspend fun handle(action: String, signalKind: String?, signalOffset: Int) {
-        if (stopping) return
         try {
+            // Пробуждение сервиса — факт для диагностики (без ADB видно, что
+            // setAlarmClock сработал в фоне и с каким action).
+            recordWakeup(action)
             val snapshot = container.snapshotRepository.load()
             val engine = snapshot.combinedEngine()
             val zone = ZoneId.systemDefault()
@@ -107,10 +107,13 @@ class TimetableService : Service() {
             val insideWindow = window?.contains(now) == true
 
             // Планируем следующую границу и сигналы в любом случае: если окно
-            // закончилось, именно этот вызов поставит alarm на завтра.
+            // закончилось или пришёл стоп, именно этот вызов поставит alarm на
+            // следующую границу и не оборвёт цепочку будильников.
             container.alarmScheduler.scheduleAll(now)
 
-            if (!insideWindow) {
+            // Проверяем остановку только ПОСЛЕ scheduleAll: ранний выход до
+            // планирования мог оборвать цепочку AlarmManager при гонке stop/start.
+            if (stopping || !insideWindow) {
                 stopLiveAndSelf()
                 return
             }
@@ -136,6 +139,44 @@ class TimetableService : Service() {
             // попытку.
             AppLog.w(TAG, "Service refresh failed", error)
             stopLiveAndSelf()
+        } finally {
+            // Мост-блокировка из AlarmReceiver живёт до конца handle(): между
+            // startForeground() и scheduleAll()/обновлением уведомления на
+            // Dispatchers.Default CPU не должен успеть уйти в глубокий сон,
+            // иначе следующий точный alarm не запланируется вовремя.
+            AlarmReceiver.releaseWakeLock()
+        }
+    }
+
+    private fun recordWakeup(action: String) {
+        getSharedPreferences(DIAG_PREFS, MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_LAST_WAKEUP_MS, System.currentTimeMillis())
+            .putString(KEY_LAST_WAKEUP_ACTION, action)
+            .apply()
+    }
+
+    /**
+     * Смахивание задачи из недавних на ColorOS/MIUI может выгрузить процесс без
+     * вызова handle(). Перепланируем из applicationScope: если сейчас активно
+     * окно, scheduleAll(immediateIfActive = true) поставит setAlarmClock через
+     * 2 секунды, и сервис перезапустится уже по alarm'у.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        runCatching {
+            AlarmReceiver.acquireWakeLock(applicationContext)
+            container.applicationScope.launch {
+                try {
+                    container.alarmScheduler.scheduleAll(immediateIfActive = true)
+                } catch (error: Throwable) {
+                    AppLog.w(TAG, "Reschedule after task removal failed", error)
+                } finally {
+                    AlarmReceiver.releaseWakeLock()
+                }
+            }
+        }.onFailure {
+            AppLog.w(TAG, "Task removal wake lock failed", it)
         }
     }
 
@@ -213,6 +254,9 @@ class TimetableService : Service() {
         const val ACTION_REFRESH = "ru.school.timetable.service.REFRESH"
         const val ACTION_SIGNAL = "ru.school.timetable.service.SIGNAL"
         const val ACTION_STOP = "ru.school.timetable.service.STOP"
+        const val DIAG_PREFS = "service_diag"
+        const val KEY_LAST_WAKEUP_MS = "last_wakeup_ms"
+        const val KEY_LAST_WAKEUP_ACTION = "last_wakeup_action"
         private const val MAX_SIGNAL_WAKE_LOCK_MS = 10_000L
         private const val TAG = "TimetableService"
 

@@ -68,6 +68,9 @@
     <string name="battery_text">Некоторые прошивки могут задерживать будильники. Разрешите работу без оптимизации.</string>
     <string name="battery_granted">Приложение исключено из оптимизации батареи.</string>
     <string name="battery_action">Исключить из оптимизации</string>
+    <string name="battery_action_reopen">Открыть настройки ещё раз</string>
+    <string name="battery_confirmed_system_off">Подтверждено вручную, но система всё ещё сообщает об оптимизации. Проверьте тумблер в настройках приложения.</string>
+    <string name="battery_app_details_action">Настройки приложения (Автозапуск / Фон)</string>
 
     <!-- Главный экран -->
     <string name="home_permissions_title">Требуют внимания</string>
@@ -276,10 +279,16 @@
     <string name="diagnostics_exact_no">Не разрешены — точность не гарантируется</string>
     <string name="diagnostics_battery_ok">Исключено из оптимизации</string>
     <string name="diagnostics_battery_no">Может задерживать будильники</string>
+    <string name="diagnostics_battery_confirmed">Подтверждено вручную; прошивка может скрывать статус</string>
+    <string name="diagnostics_battery_confirmed_note">Вы уже открывали настройки батареи и подтвердили исключение. Некоторые прошивки (ColorOS, MIUI и др.) не обновляют системный статус Doze даже при включённом разрешении фоновой работы, поэтому здесь может оставаться «не исключено».</string>
+    <string name="diagnostics_oem_battery_hint">На этой прошивке включите оба тумблера: 1) «Не экономить / Без ограничений» в оптимизации батареи (кнопка «Исключить из оптимизации»); 2) «Автозапуск / Работа в фоне» в карточке приложения (кнопка «Настройки приложения»).</string>
     <string name="diagnostics_alarms">План будильников</string>
     <string name="diagnostics_loading">Загрузка плана…</string>
     <string name="diagnostics_load_failed">Не удалось построить план. Проверьте расписание.</string>
     <string name="diagnostics_next_boundary">Ближайшая граница</string>
+    <string name="diagnostics_last_wakeup">Последнее пробуждение сервиса</string>
+    <string name="diagnostics_last_wakeup_none">Ещё не запускался</string>
+    <string name="diagnostics_last_wakeup_value">%1$s · %2$s</string>
     <string name="diagnostics_window">Активное окно</string>
     <string name="diagnostics_none">Нет</string>
     <string name="diagnostics_signal_count">Сигналов в ближайшем плане</string>

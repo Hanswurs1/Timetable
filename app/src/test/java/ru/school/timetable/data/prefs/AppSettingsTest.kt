@@ -76,6 +76,13 @@ class AppSettingsTest {
     }
 
     @Test
+    fun `battery optimization confirmation defaults to false and copies`() {
+        assertFalse(AppSettings().batteryOptimizationConfirmed)
+        assertTrue(AppSettings(batteryOptimizationConfirmed = true).batteryOptimizationConfirmed)
+        assertTrue(AppSettings().copy(batteryOptimizationConfirmed = true).batteryOptimizationConfirmed)
+    }
+
+    @Test
     fun `signal duration is hard capped at ten seconds`() {
         assertEquals(1, AppSettings(signalDurationSeconds = -10).effectiveSignalDurationSeconds)
         assertEquals(10, AppSettings(signalDurationSeconds = 99).effectiveSignalDurationSeconds)

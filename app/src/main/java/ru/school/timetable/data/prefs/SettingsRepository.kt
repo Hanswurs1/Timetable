@@ -48,6 +48,7 @@ class SettingsRepository(private val context: Context) {
         val parallelHomeworkReminders = booleanPreferencesKey("homework_parallel_reminders")
         val timerPreview = intPreferencesKey("timer_preview_minutes")
         val parallelProfiles = stringPreferencesKey("parallel_profile_ids")
+        val batteryConfirmed = booleanPreferencesKey("battery_optimization_confirmed")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data
@@ -141,6 +142,10 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    /** Пользователь подтвердил исключение из оптимизации в системных настройках. */
+    suspend fun setBatteryOptimizationConfirmed(value: Boolean) =
+        edit(Keys.batteryConfirmed, value)
+
     private suspend fun <T> edit(key: Preferences.Key<T>, value: T) {
         context.settingsDataStore.edit { it[key] = value }
     }
@@ -187,6 +192,7 @@ class SettingsRepository(private val context: Context) {
                 .map(String::trim)
                 .filter(String::isNotEmpty)
                 .toSet(),
+            batteryOptimizationConfirmed = prefs[Keys.batteryConfirmed] ?: false,
         )
     }
 

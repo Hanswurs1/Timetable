@@ -79,7 +79,7 @@ import ru.school.timetable.ui.components.LanguageChoices
 import ru.school.timetable.ui.components.SectionCard
 import ru.school.timetable.ui.components.StateCheck
 import ru.school.timetable.ui.components.batteryOptimizationIgnored
-import ru.school.timetable.ui.components.batteryOptimizationIntent
+import ru.school.timetable.ui.components.openBatteryOptimizationSettings
 import ru.school.timetable.ui.components.dndAccessIntent
 import ru.school.timetable.ui.components.rememberSystemState
 import java.util.Locale
@@ -665,22 +665,36 @@ fun SettingsScreen(
         }
 
         SectionCard(title = stringResource(R.string.settings_more)) {
+            // Если прошивка не обновляет системный флаг, но пользователь уже
+            // подтвердил исключение, не оставляем карточку вечно красной.
+            val batteryConfirmed = settings.batteryOptimizationConfirmed
             StateCheck(
                 title = stringResource(R.string.battery_title),
-                ok = batteryIgnored,
-                detail = if (batteryIgnored) {
-                    stringResource(R.string.battery_granted)
-                } else {
-                    stringResource(R.string.battery_text)
-                },
+                ok = batteryIgnored || batteryConfirmed,
+                detail = stringResource(
+                    when {
+                        batteryIgnored -> R.string.battery_granted
+                        batteryConfirmed -> R.string.battery_confirmed_system_off
+                        else -> R.string.battery_text
+                    },
+                ),
             )
             if (!batteryIgnored) {
                 OutlinedButton(
                     onClick = {
-                        runCatching { context.startActivity(batteryOptimizationIntent(context)) }
+                        viewModel.updateBatteryOptimizationConfirmed(true)
+                        openBatteryOptimizationSettings(context)
                     },
                 ) {
-                    Text(stringResource(R.string.battery_action))
+                    Text(
+                        stringResource(
+                            if (batteryConfirmed) {
+                                R.string.battery_action_reopen
+                            } else {
+                                R.string.battery_action
+                            },
+                        ),
+                    )
                 }
             }
             OutlinedButton(onClick = onOpenExceptions, modifier = Modifier.fillMaxWidth()) {
