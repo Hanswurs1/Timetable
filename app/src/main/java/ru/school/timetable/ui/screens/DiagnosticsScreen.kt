@@ -41,6 +41,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.school.timetable.R
+import ru.school.timetable.core.AppLog
 import ru.school.timetable.domain.model.SignalKind
 import ru.school.timetable.service.ServiceSupervisor
 import ru.school.timetable.ui.DiagnosticsUiData
@@ -88,6 +89,9 @@ fun DiagnosticsScreen(
     }
     val lastWakeupAction = remember(refreshTick) {
         serviceDiagPrefs.getString(ServiceSupervisor.KEY_LAST_WAKEUP_ACTION, null)
+    }
+    val logEntries = remember(refreshTick) {
+        AppLog.entries().takeLast(LOG_VISIBLE_ENTRIES).reversed()
     }
     var data by remember { mutableStateOf<DiagnosticsUiData?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -188,6 +192,36 @@ fun DiagnosticsScreen(
                 }
                 if (shared.isFailure) showMessage(msgShareFailed)
             }.onFailure { showMessage(msgShareFailed) }
+        }
+    }
+
+    val shareLog: () -> Unit = {
+        scope.launch {
+            val shared = runCatching {
+                val uri = withContext(Dispatchers.IO) {
+                    val directory = File(context.cacheDir, "share").apply { mkdirs() }
+                    val file = File(directory, "timetable-log.txt")
+                    file.writeText(AppLog.exportText(), Charsets.UTF_8)
+                    FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.fileprovider",
+                        file,
+                    )
+                }
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.app_name))
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(
+                    Intent.createChooser(
+                        send,
+                        context.getString(R.string.diagnostics_log_share_chooser),
+                    ),
+                )
+            }
+            if (shared.isFailure) showMessage(msgShareFailed)
         }
     }
 
@@ -464,6 +498,51 @@ fun DiagnosticsScreen(
             }
         }
 
+        SectionCard(title = stringResource(R.string.diagnostics_log)) {
+            Text(
+                text = stringResource(R.string.diagnostics_log_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (logEntries.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.diagnostics_log_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                logEntries.forEach { entry ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "${formatLogTime(entry.timeMillis)} · " +
+                                "${entry.level.name} · ${entry.tag}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = entry.message,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                TextButton(onClick = { refreshTick++ }) {
+                    Text(stringResource(R.string.action_refresh))
+                }
+                OutlinedButton(
+                    onClick = shareLog,
+                    enabled = logEntries.isNotEmpty(),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.diagnostics_log_share))
+                }
+            }
+        }
+
         Spacer(Modifier.height(16.dp))
     }
 }
@@ -509,3 +588,13 @@ private fun formatDateTime(instant: Instant, formatter: DateTimeFormatter): Stri
     val date = instant.atZone(zone).toLocalDate()
     return "${date.format(formatter)} ${formatClock(instant)}"
 }
+
+private fun formatLogTime(millis: Long): String {
+    val formatter = DateTimeFormatter.ofPattern("HH:mm:ss")
+    return Instant.ofEpochMilli(millis)
+        .atZone(ZoneId.systemDefault())
+        .toLocalTime()
+        .format(formatter)
+}
+
+private const val LOG_VISIBLE_ENTRIES = 50

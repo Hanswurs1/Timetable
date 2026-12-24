@@ -227,7 +227,7 @@ class ServiceSupervisor(
                 context,
                 TimetableService.intent(context, TimetableService.ACTION_REFRESH),
             )
-        }.onFailure { AppLog.w(TAG, "Live service start failed", it) }
+        }.onFailure { AppLog.w(TAG, "Live service start failed: exception", it) }
     }
 
     private fun stopLiveService() {

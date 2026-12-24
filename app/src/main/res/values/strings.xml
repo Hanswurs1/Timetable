@@ -306,6 +306,11 @@
     <string name="diagnostics_export">Экспорт</string>
     <string name="diagnostics_import">Импорт</string>
     <string name="diagnostics_import_warning">Импорт полностью заменяет текущее расписание. Перед импортом сделайте экспорт.</string>
+    <string name="diagnostics_log">Журнал событий</string>
+    <string name="diagnostics_log_note">Последние события приложения. Журнал хранится только в памяти и не содержит расписания, заметок и других личных данных.</string>
+    <string name="diagnostics_log_empty">Событий пока нет</string>
+    <string name="diagnostics_log_share">Поделиться журналом</string>
+    <string name="diagnostics_log_share_chooser">Отправить журнал</string>
     <string name="signal_lesson_end">Конец урока</string>
     <string name="signal_lesson_start">Начало урока</string>
     <string name="signal_break_start">Начало перемены</string>

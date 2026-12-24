@@ -10,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import ru.school.timetable.TimetableApp
+import ru.school.timetable.core.AppLog
 import ru.school.timetable.service.ServiceSupervisor
 import ru.school.timetable.service.TimetableService
 
@@ -63,8 +64,9 @@ class AlarmReceiver : BroadcastReceiver() {
         val startVersion = supervisor.currentServiceStartVersion()
         val started = runCatching {
             ContextCompat.startForegroundService(context, serviceIntent)
-            true
-        }.getOrDefault(false)
+        }.onFailure {
+            AppLog.w(TAG, "Service start failed: exception", it)
+        }.isSuccess
 
         if (started) {
             // На холодном старте не отдаём broadcast-окно сразу после
@@ -108,6 +110,8 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 
     private companion object {
+        const val TAG = "AlarmReceiver"
+
         /** Максимальное удержание broadcast-окна до входа сервиса в onStartCommand. */
         const val SERVICE_START_WAIT_MS = 400L
     }

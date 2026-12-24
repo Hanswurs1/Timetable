@@ -51,8 +51,9 @@ class TimetableService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action ?: ACTION_REFRESH
+        AppLog.i(TAG, "Service start: $action")
         if (action == ACTION_STOP) {
-            stopLiveAndSelf()
+            stopLiveAndSelf(reason = "stop action")
             return START_NOT_STICKY
         }
         val signalKind = intent?.getStringExtra(AlarmContract.EXTRA_SIGNAL_KIND)
@@ -66,6 +67,7 @@ class TimetableService : Service() {
             if (!showForeground(container.notificationPublisher.loadingNotification())) {
                 // Manifest/тип FGS сломан или OEM запретил foreground. Не оставляем
                 // consumes-нутую границу: планируем следующую из application scope.
+                AppLog.w(TAG, "Service start failed: showForeground failed")
                 container.serviceSupervisor.onForegroundStartFailed()
                 stopSelf()
                 return START_NOT_STICKY
@@ -101,7 +103,9 @@ class TimetableService : Service() {
             // Проверяем остановку только ПОСЛЕ scheduleAll: ранний выход до
             // планирования мог оборвать цепочку AlarmManager при гонке stop/start.
             if (container.serviceSupervisor.isStopping || !insideWindow) {
-                stopLiveAndSelf()
+                stopLiveAndSelf(
+                    reason = if (!insideWindow) "outside window" else "stop action",
+                )
                 return
             }
 
@@ -109,7 +113,7 @@ class TimetableService : Service() {
             // восьмисекундное аудио не должно задерживать смену фазы на локскрине.
             val prepared = container.notificationPublisher.prepare(now)
             if (!showForeground(prepared.notification)) {
-                stopLiveAndSelf()
+                stopLiveAndSelf(reason = "showForeground failed", failure = true)
                 return
             }
 
@@ -124,8 +128,7 @@ class TimetableService : Service() {
             // Не оставляем «вечный» FGS и висящее уведомление при повреждённых
             // данных или отзыве разрешения. Следующая точная граница повторит
             // попытку.
-            AppLog.w(TAG, "Service refresh failed", error)
-            stopLiveAndSelf()
+            stopLiveAndSelf(reason = "exception", error = error)
         } finally {
             // Мост-блокировка из AlarmReceiver живёт до конца handle(): между
             // startForeground() и scheduleAll()/обновлением уведомления на
@@ -193,7 +196,16 @@ class TimetableService : Service() {
             true
         }.getOrDefault(false)
 
-    private fun stopLiveAndSelf() {
+    private fun stopLiveAndSelf(
+        reason: String,
+        error: Throwable? = null,
+        failure: Boolean = false,
+    ) {
+        when {
+            error != null -> AppLog.w(TAG, "Service stopped: $reason", error)
+            failure -> AppLog.w(TAG, "Service stopped: $reason")
+            else -> AppLog.i(TAG, "Service stopped: $reason")
+        }
         container.serviceSupervisor.markStopping()
         foregroundStarted = false
         container.notificationPublisher.cancelLive()
@@ -206,6 +218,7 @@ class TimetableService : Service() {
     override fun onDestroy() {
         // stopService() не обязан сам убирать foreground-уведомление на всех
         // OEM-прошивках, поэтому чистим явно.
+        AppLog.i(TAG, "Service stopped: destroy")
         foregroundStarted = false
         container.serviceSupervisor.onServiceDestroyed()
         runCatching { container.notificationPublisher.cancelLive() }

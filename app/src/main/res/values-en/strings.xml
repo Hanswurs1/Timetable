@@ -296,6 +296,11 @@
     <string name="diagnostics_export">Export</string>
     <string name="diagnostics_import">Import</string>
     <string name="diagnostics_import_warning">Import fully replaces the current schedule. Export a backup first.</string>
+    <string name="diagnostics_log">Event log</string>
+    <string name="diagnostics_log_note">Recent app events. The log is kept in memory only and contains no schedule, notes, or other personal data.</string>
+    <string name="diagnostics_log_empty">No events yet</string>
+    <string name="diagnostics_log_share">Share log</string>
+    <string name="diagnostics_log_share_chooser">Send log</string>
     <string name="signal_lesson_end">Lesson end</string>
     <string name="signal_lesson_start">Lesson start</string>
     <string name="signal_break_start">Break start</string>
