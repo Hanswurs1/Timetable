@@ -1,8 +1,7 @@
 package ru.school.timetable.ui
 
-import android.content.Intent
+import android.content.Context
 import android.os.PowerManager
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -37,7 +36,6 @@ import ru.school.timetable.domain.model.Shift
 import ru.school.timetable.domain.model.Teacher
 import ru.school.timetable.domain.model.Timetable
 import ru.school.timetable.domain.model.WeekTemplate
-import ru.school.timetable.service.TimetableService
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -162,7 +160,7 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
 
     fun ensureLiveService() {
         viewModelScope.launch {
-            runCatching { reconcileLiveService() }
+            runCatching { container.serviceSupervisor.ensureLiveService() }
                 .onFailure { AppLog.w(TAG, "Live service reconciliation failed", it) }
         }
     }
@@ -183,36 +181,7 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
     }
 
     private suspend fun refreshLiveState(immediate: Boolean) {
-        container.alarmScheduler.scheduleAll(immediateIfActive = immediate)
-        container.homeworkReminderScheduler.schedule()
-        reconcileLiveService()
-    }
-
-    /**
-     * FGS существует только внутри активного окна. Этот метод вызывается после
-     * любого изменения данных, потому что пользователь мог закрыть текущий день
-     * (выходной/отмена уроков) — тогда старый сервис обязан остановиться сразу,
-     * а не ждать следующей границы, которая уже перенесена на завтра.
-     */
-    private suspend fun reconcileLiveService() {
-        val snapshot = container.snapshotRepository.load()
-        val now = Instant.now()
-        val window = snapshot.combinedEngine().nextActiveWindow(
-            after = now,
-            zone = ZoneId.systemDefault(),
-            paddingMinutes = snapshot.settings.effectiveWindowPaddingMinutes,
-        )
-        if (window?.contains(now) == true) {
-            runCatching {
-                ContextCompat.startForegroundService(
-                    app,
-                    TimetableService.intent(app, TimetableService.ACTION_REFRESH),
-                )
-            }
-        } else {
-            runCatching { app.stopService(Intent(app, TimetableService::class.java)) }
-            container.notificationPublisher.cancelLive()
-        }
+        container.serviceSupervisor.onScheduleChanged(immediate = immediate)
     }
 
     fun saveLesson(dayOfWeek: DayOfWeek, lesson: Lesson) = viewModelScope.launch {
@@ -550,9 +519,20 @@ class MainViewModel(private val app: TimetableApp) : ViewModel() {
      * Пользователь открыл системные настройки батареи и подтвердил исключение.
      * Флаг нужен прошивкам, где системный isIgnoringBatteryOptimizations не
      * обновляется даже после выдачи разрешения (иначе настройка вечно красная).
+     * Подтверждение и сам переход — часть OEM-политики ServiceSupervisor.
      */
+    fun openBatteryOptimizationSettings(context: Context): Boolean {
+        viewModelScope.launch { container.serviceSupervisor.confirmBatteryOptimization(true) }
+        return container.serviceSupervisor.openBatteryOptimizationSettings(context)
+    }
+
+    fun openApplicationDetailsSettings(context: Context): Boolean =
+        container.serviceSupervisor.openApplicationDetailsSettings(context)
+
+    fun isAggressiveOem(): Boolean = container.serviceSupervisor.isAggressiveOem()
+
     fun updateBatteryOptimizationConfirmed(value: Boolean) = viewModelScope.launch {
-        settingsRepository.setBatteryOptimizationConfirmed(value)
+        container.serviceSupervisor.confirmBatteryOptimization(value)
     }
 
     private suspend fun rescheduleHomeworkReminder() {

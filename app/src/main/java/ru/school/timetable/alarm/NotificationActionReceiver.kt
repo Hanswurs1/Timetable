@@ -3,7 +3,6 @@ package ru.school.timetable.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -12,10 +11,7 @@ import kotlinx.coroutines.launch
 import ru.school.timetable.TimetableApp
 import ru.school.timetable.core.AppLog
 import ru.school.timetable.notifications.NotificationContract
-import ru.school.timetable.service.TimetableService
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 
 /**
  * Действия прямо из уведомления. Это пользовательское взаимодействие, поэтому
@@ -61,28 +57,9 @@ class NotificationActionReceiver : BroadcastReceiver() {
             try {
                 if (!mutation(app)) return@launch
                 app.container.alarmScheduler.scheduleAll(immediateIfActive = true)
-                val snapshot = app.container.snapshotRepository.load()
-                val now = Instant.now()
-                val window = snapshot.combinedEngine().nextActiveWindow(
-                    after = now,
-                    zone = ZoneId.systemDefault(),
-                    paddingMinutes = snapshot.settings.effectiveWindowPaddingMinutes,
-                )
-                if (window?.contains(now) == true) {
-                    runCatching {
-                        ContextCompat.startForegroundService(
-                            context,
-                            TimetableService.intent(context, TimetableService.ACTION_REFRESH),
-                        )
-                    }
-                } else {
-                    // Действие «сделать выходным»/«отменить урок» могло закрыть
-                    // текущее окно. Старый FGS нельзя оставлять до утра.
-                    runCatching {
-                        context.stopService(Intent(context, TimetableService::class.java))
-                    }
-                    app.container.notificationPublisher.cancelLive()
-                }
+                // Действие пользователя: сервис обновляется сразу внутри окна
+                // или гасится, если правка закрыла текущее окно.
+                app.container.serviceSupervisor.reconcile(forceStart = true)
             } catch (error: Throwable) {
                 // Действие из уведомления best-effort: не роняем процесс, но
                 // оставляем след в logcat для диагностики.

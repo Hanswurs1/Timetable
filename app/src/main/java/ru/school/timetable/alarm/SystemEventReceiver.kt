@@ -10,9 +10,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import ru.school.timetable.TimetableApp
 import ru.school.timetable.core.AppLog
-import ru.school.timetable.service.TimetableService
-import java.time.Instant
-import java.time.ZoneId
 
 /**
  * BOOT_COMPLETED только пересоздаёт alarm'ы. FGS не запускается отсюда напрямую:
@@ -37,23 +34,7 @@ class SystemEventReceiver : BroadcastReceiver() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         scope.launch {
             try {
-                app.container.timetableRepository.ensureInitialized()
-                app.container.alarmScheduler.scheduleAll(immediateIfActive = true)
-                app.container.homeworkReminderScheduler.schedule()
-
-                val snapshot = app.container.snapshotRepository.load()
-                val now = Instant.now()
-                val window = snapshot.combinedEngine().nextActiveWindow(
-                    after = now,
-                    zone = ZoneId.systemDefault(),
-                    paddingMinutes = snapshot.settings.effectiveWindowPaddingMinutes,
-                )
-                if (window?.contains(now) != true) {
-                    // Время/пояс изменились так, что окно уже закрыто. Гасим
-                    // возможный старый FGS и его уведомление, не дожидаясь alarm.
-                    context.stopService(Intent(context, TimetableService::class.java))
-                    app.container.notificationPublisher.cancelLive()
-                }
+                app.container.serviceSupervisor.onSystemEvent()
             } catch (error: Throwable) {
                 // Boot receiver не должен падать: следующий запуск приложения
                 // или AlarmManager повторит планирование.

@@ -19,7 +19,6 @@ import kotlinx.coroutines.sync.withLock
 import ru.school.timetable.AppContainer
 import ru.school.timetable.TimetableApp
 import ru.school.timetable.alarm.AlarmContract
-import ru.school.timetable.alarm.AlarmReceiver
 import ru.school.timetable.core.AppLog
 import ru.school.timetable.data.prefs.AppSettings
 import ru.school.timetable.data.prefs.SignalMode
@@ -42,7 +41,6 @@ class TimetableService : Service() {
     private val operationMutex = Mutex()
     private lateinit var container: AppContainer
     private var foregroundStarted = false
-    private var stopping = false
 
     override fun onCreate() {
         super.onCreate()
@@ -68,10 +66,7 @@ class TimetableService : Service() {
             if (!showForeground(container.notificationPublisher.loadingNotification())) {
                 // Manifest/тип FGS сломан или OEM запретил foreground. Не оставляем
                 // consumes-нутую границу: планируем следующую из application scope.
-                container.applicationScope.launch {
-                    runCatching { container.alarmScheduler.scheduleAll() }
-                }
-                AlarmReceiver.releaseWakeLock()
+                container.serviceSupervisor.onForegroundStartFailed()
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -79,9 +74,7 @@ class TimetableService : Service() {
         }
         // Сообщаем AlarmReceiver, что сервис реально вошёл в onStartCommand и
         // поднял foreground: broadcast-окно можно закрывать, не дожидаясь 400 мс.
-        AlarmReceiver.onServiceStarted()
-
-        stopping = false
+        container.serviceSupervisor.onServiceStarted()
         scope.launch {
             operationMutex.withLock {
                 handle(action, signalKind, signalOffset)
@@ -94,17 +87,11 @@ class TimetableService : Service() {
         try {
             // Пробуждение сервиса — факт для диагностики (без ADB видно, что
             // setAlarmClock сработал в фоне и с каким action).
-            recordWakeup(action)
+            container.serviceSupervisor.recordWakeup(action)
             val snapshot = container.snapshotRepository.load()
-            val engine = snapshot.combinedEngine()
             val zone = ZoneId.systemDefault()
             val now = Instant.now()
-            val window = engine.nextActiveWindow(
-                after = now,
-                zone = zone,
-                paddingMinutes = snapshot.settings.effectiveWindowPaddingMinutes,
-            )
-            val insideWindow = window?.contains(now) == true
+            val insideWindow = container.serviceSupervisor.isInsideWindow(snapshot, now, zone)
 
             // Планируем следующую границу и сигналы в любом случае: если окно
             // закончилось или пришёл стоп, именно этот вызов поставит alarm на
@@ -113,7 +100,7 @@ class TimetableService : Service() {
 
             // Проверяем остановку только ПОСЛЕ scheduleAll: ранний выход до
             // планирования мог оборвать цепочку AlarmManager при гонке stop/start.
-            if (stopping || !insideWindow) {
+            if (container.serviceSupervisor.isStopping || !insideWindow) {
                 stopLiveAndSelf()
                 return
             }
@@ -144,40 +131,18 @@ class TimetableService : Service() {
             // startForeground() и scheduleAll()/обновлением уведомления на
             // Dispatchers.Default CPU не должен успеть уйти в глубокий сон,
             // иначе следующий точный alarm не запланируется вовремя.
-            AlarmReceiver.releaseWakeLock()
+            container.serviceSupervisor.releaseWakeLock()
         }
-    }
-
-    private fun recordWakeup(action: String) {
-        getSharedPreferences(DIAG_PREFS, MODE_PRIVATE)
-            .edit()
-            .putLong(KEY_LAST_WAKEUP_MS, System.currentTimeMillis())
-            .putString(KEY_LAST_WAKEUP_ACTION, action)
-            .apply()
     }
 
     /**
      * Смахивание задачи из недавних на ColorOS/MIUI может выгрузить процесс без
-     * вызова handle(). Перепланируем из applicationScope: если сейчас активно
-     * окно, scheduleAll(immediateIfActive = true) поставит setAlarmClock через
-     * 2 секунды, и сервис перезапустится уже по alarm'у.
+     * вызова handle(). Супервизор перепланирует alarm'ы из applicationScope:
+     * если сейчас активно окно, immediate-триггер перезапустит сервис по alarm'у.
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        runCatching {
-            AlarmReceiver.acquireWakeLock(applicationContext)
-            container.applicationScope.launch {
-                try {
-                    container.alarmScheduler.scheduleAll(immediateIfActive = true)
-                } catch (error: Throwable) {
-                    AppLog.w(TAG, "Reschedule after task removal failed", error)
-                } finally {
-                    AlarmReceiver.releaseWakeLock()
-                }
-            }
-        }.onFailure {
-            AppLog.w(TAG, "Task removal wake lock failed", it)
-        }
+        container.serviceSupervisor.onTaskRemoved()
     }
 
     private fun isConfiguredSignal(
@@ -229,9 +194,8 @@ class TimetableService : Service() {
         }.getOrDefault(false)
 
     private fun stopLiveAndSelf() {
-        stopping = true
+        container.serviceSupervisor.markStopping()
         foregroundStarted = false
-        AlarmReceiver.releaseWakeLock()
         container.notificationPublisher.cancelLive()
         runCatching {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -243,7 +207,7 @@ class TimetableService : Service() {
         // stopService() не обязан сам убирать foreground-уведомление на всех
         // OEM-прошивках, поэтому чистим явно.
         foregroundStarted = false
-        AlarmReceiver.releaseWakeLock()
+        container.serviceSupervisor.onServiceDestroyed()
         runCatching { container.notificationPublisher.cancelLive() }
         runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
         scope.cancel()
@@ -254,9 +218,6 @@ class TimetableService : Service() {
         const val ACTION_REFRESH = "ru.school.timetable.service.REFRESH"
         const val ACTION_SIGNAL = "ru.school.timetable.service.SIGNAL"
         const val ACTION_STOP = "ru.school.timetable.service.STOP"
-        const val DIAG_PREFS = "service_diag"
-        const val KEY_LAST_WAKEUP_MS = "last_wakeup_ms"
-        const val KEY_LAST_WAKEUP_ACTION = "last_wakeup_action"
         private const val MAX_SIGNAL_WAKE_LOCK_MS = 10_000L
         private const val TAG = "TimetableService"
 

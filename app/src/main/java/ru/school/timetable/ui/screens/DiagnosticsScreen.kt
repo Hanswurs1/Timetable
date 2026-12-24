@@ -42,15 +42,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.school.timetable.R
 import ru.school.timetable.domain.model.SignalKind
-import ru.school.timetable.service.TimetableService
+import ru.school.timetable.service.ServiceSupervisor
 import ru.school.timetable.ui.DiagnosticsUiData
 import ru.school.timetable.ui.MainViewModel
 import ru.school.timetable.ui.components.SectionCard
 import ru.school.timetable.ui.components.StateCheck
 import ru.school.timetable.ui.components.batteryOptimizationIgnored
-import ru.school.timetable.ui.components.isAggressiveOem
-import ru.school.timetable.ui.components.openApplicationDetailsSettings
-import ru.school.timetable.ui.components.openBatteryOptimizationSettings
 import ru.school.timetable.ui.components.exactAlarmSettingsIntent
 import ru.school.timetable.ui.components.exactAlarmsGranted
 import ru.school.timetable.ui.components.formatClock
@@ -83,14 +80,14 @@ fun DiagnosticsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     var refreshTick by remember { mutableIntStateOf(0) }
     val serviceDiagPrefs = remember(context) {
-        context.getSharedPreferences(TimetableService.DIAG_PREFS, Context.MODE_PRIVATE)
+        context.getSharedPreferences(ServiceSupervisor.DIAG_PREFS, Context.MODE_PRIVATE)
     }
     val lastWakeupMs = remember(refreshTick) {
-        serviceDiagPrefs.getLong(TimetableService.KEY_LAST_WAKEUP_MS, 0L)
+        serviceDiagPrefs.getLong(ServiceSupervisor.KEY_LAST_WAKEUP_MS, 0L)
             .takeIf { it > 0L }
     }
     val lastWakeupAction = remember(refreshTick) {
-        serviceDiagPrefs.getString(TimetableService.KEY_LAST_WAKEUP_ACTION, null)
+        serviceDiagPrefs.getString(ServiceSupervisor.KEY_LAST_WAKEUP_ACTION, null)
     }
     var data by remember { mutableStateOf<DiagnosticsUiData?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -258,7 +255,7 @@ fun DiagnosticsScreen(
                     },
                 ),
             )
-            if (isAggressiveOem() && !batteryIgnored) {
+            if (viewModel.isAggressiveOem() && !batteryIgnored) {
                 Text(
                     text = stringResource(R.string.diagnostics_oem_battery_hint),
                     style = MaterialTheme.typography.bodySmall,
@@ -274,10 +271,7 @@ fun DiagnosticsScreen(
             }
             if (!batteryIgnored) {
                 OutlinedButton(
-                    onClick = {
-                        viewModel.updateBatteryOptimizationConfirmed(true)
-                        openBatteryOptimizationSettings(context)
-                    },
+                    onClick = { viewModel.openBatteryOptimizationSettings(context) },
                 ) {
                     Text(
                         stringResource(
@@ -294,7 +288,7 @@ fun DiagnosticsScreen(
             // работы на ColorOS/MIUI/HyperOS/OneUI живут в карточке приложения,
             // а не в системном диалоге исключения из оптимизации.
             OutlinedButton(
-                onClick = { openApplicationDetailsSettings(context) },
+                onClick = { viewModel.openApplicationDetailsSettings(context) },
             ) {
                 Text(stringResource(R.string.battery_app_details_action))
             }

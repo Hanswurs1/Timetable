@@ -7,16 +7,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
-import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import ru.school.timetable.alarm.AlarmScheduler
 import ru.school.timetable.alarm.HomeworkReminderScheduler
-import ru.school.timetable.core.AppLog
 import ru.school.timetable.core.SnapshotRepository
 import ru.school.timetable.data.TimetableRepository
 import ru.school.timetable.data.local.TimetableDatabase
@@ -25,6 +22,7 @@ import ru.school.timetable.data.prefs.SettingsRepository
 import ru.school.timetable.notifications.LiveNotificationFactory
 import ru.school.timetable.notifications.NotificationChannels
 import ru.school.timetable.notifications.NotificationPublisher
+import ru.school.timetable.service.ServiceSupervisor
 import ru.school.timetable.service.SignalPlayer
 
 /**
@@ -58,6 +56,16 @@ class AppContainer(context: Context) {
         timetableRepository,
     )
     val signalPlayer = SignalPlayer(appContext)
+    val serviceSupervisor = ServiceSupervisor(
+        context = appContext,
+        applicationScope = applicationScope,
+        snapshotRepository = snapshotRepository,
+        settingsRepository = settingsRepository,
+        timetableRepository = timetableRepository,
+        alarmScheduler = alarmScheduler,
+        homeworkReminderScheduler = homeworkReminderScheduler,
+        notificationPublisher = notificationPublisher,
+    )
 }
 
 class TimetableApp : Application() {
@@ -67,26 +75,13 @@ class TimetableApp : Application() {
     /**
      * Динамический receiver разблокировки экрана: манифестный на Android 8+
      * событие USER_PRESENT не получает. Регистрация в onCreate сама ничего не
-     * планирует — scheduleAll вызывается только по событию, с троттлингом
-     * 60 секунд, чтобы оживший процесс не перепланировал alarm'ы на каждый
-     * unlock. Так восстанавливаются будильники, если OEM-прошивка убила
-     * процесс или очистила AlarmManager в глубоком сне.
+     * планирует — троттлинг и восстановление alarm'ов живут в ServiceSupervisor
+     * и срабатывают только по событию.
      */
-    @Volatile
-    private var lastUnlockRescheduleElapsedMs: Long = 0L
-
     private val userPresentReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != Intent.ACTION_USER_PRESENT) return
-            val now = SystemClock.elapsedRealtime()
-            synchronized(this) {
-                if (now - lastUnlockRescheduleElapsedMs < UNLOCK_THROTTLE_MS) return
-                lastUnlockRescheduleElapsedMs = now
-            }
-            container.applicationScope.launch {
-                runCatching { container.alarmScheduler.scheduleAll(immediateIfActive = true) }
-                    .onFailure { AppLog.w(TAG, "Unlock reschedule failed", it) }
-            }
+            container.serviceSupervisor.onUserPresent()
         }
     }
 
@@ -112,10 +107,5 @@ class TimetableApp : Application() {
         // сразу из AlarmReceiver/SystemEventReceiver, и параллельный scheduleAll()
         // из Application затёр бы их immediate-alarm, оставив пользователя без
         // уведомления до следующей границы. Каждая точка входа планирует сама.
-    }
-
-    private companion object {
-        const val TAG = "TimetableApp"
-        const val UNLOCK_THROTTLE_MS = 60_000L
     }
 }

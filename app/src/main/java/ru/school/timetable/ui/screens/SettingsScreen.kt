@@ -79,7 +79,6 @@ import ru.school.timetable.ui.components.LanguageChoices
 import ru.school.timetable.ui.components.SectionCard
 import ru.school.timetable.ui.components.StateCheck
 import ru.school.timetable.ui.components.batteryOptimizationIgnored
-import ru.school.timetable.ui.components.openBatteryOptimizationSettings
 import ru.school.timetable.ui.components.dndAccessIntent
 import ru.school.timetable.ui.components.rememberSystemState
 import java.util.Locale
@@ -681,10 +680,7 @@ fun SettingsScreen(
             )
             if (!batteryIgnored) {
                 OutlinedButton(
-                    onClick = {
-                        viewModel.updateBatteryOptimizationConfirmed(true)
-                        openBatteryOptimizationSettings(context)
-                    },
+                    onClick = { viewModel.openBatteryOptimizationSettings(context) },
                 ) {
                     Text(
                         stringResource(
