@@ -526,6 +526,7 @@ class MainViewModel(
      * Подтверждение и сам переход — часть OEM-политики ServiceSupervisor.
      */
     fun openBatteryOptimizationSettings(context: Context): Boolean {
+        container.serviceSupervisor.confirmBatteryOptimizationSync(true)
         viewModelScope.launch { container.serviceSupervisor.confirmBatteryOptimization(true) }
         return container.serviceSupervisor.openBatteryOptimizationSettings(context)
     }

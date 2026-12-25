@@ -1,5 +1,6 @@
 package ru.school.timetable.data.prefs
 
+import android.annotation.SuppressLint
 import android.content.Context
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStore
@@ -16,6 +17,9 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
+
+private const val BATTERY_PREFS = "battery_prefs"
+private const val KEY_BATTERY_CONFIRMED = "battery_optimization_confirmed"
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "settings",
@@ -142,9 +146,30 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    /** Пользователь подтвердил исключение из оптимизации в системных настройках. */
-    suspend fun setBatteryOptimizationConfirmed(value: Boolean) =
+    /**
+     * Пользователь подтвердил исключение из оптимизации в системных настройках.
+     * Синхронная запись в SharedPreferences нужна до открытия системного экрана:
+     * ColorOS/MIUI/HyperOS могут убить процесс до завершения асинхронного edit().
+     */
+    suspend fun setBatteryOptimizationConfirmed(value: Boolean) {
+        persistBatteryOptimizationConfirmedSync(value)
         edit(Keys.batteryConfirmed, value)
+    }
+
+    /** Синхронно дублирует флаг батареи вне DataStore (commit до startActivity). */
+    @SuppressLint("ApplySharedPref")
+    fun persistBatteryOptimizationConfirmedSync(value: Boolean) {
+        context.applicationContext
+            .getSharedPreferences(BATTERY_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_BATTERY_CONFIRMED, value)
+            .commit()
+    }
+
+    private fun readBatteryOptimizationConfirmedSync(): Boolean =
+        context.applicationContext
+            .getSharedPreferences(BATTERY_PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_BATTERY_CONFIRMED, false)
 
     private suspend fun <T> edit(key: Preferences.Key<T>, value: T) {
         context.settingsDataStore.edit { it[key] = value }
@@ -192,7 +217,8 @@ class SettingsRepository(private val context: Context) {
                 .map(String::trim)
                 .filter(String::isNotEmpty)
                 .toSet(),
-            batteryOptimizationConfirmed = prefs[Keys.batteryConfirmed] ?: false,
+            batteryOptimizationConfirmed = (prefs[Keys.batteryConfirmed] ?: false) ||
+                readBatteryOptimizationConfirmedSync(),
         )
     }
 

@@ -327,6 +327,14 @@ class ServiceSupervisor(
     }
 
     /**
+     * Синхронно фиксирует подтверждение в SharedPreferences до открытия
+     * системных настроек: OEM может убить процесс сразу после startActivity.
+     */
+    fun confirmBatteryOptimizationSync(value: Boolean = true) {
+        settingsRepository.persistBatteryOptimizationConfirmedSync(value)
+    }
+
+    /**
      * Открывает системные настройки батареи с деградацией по цепочке.
      * На чистых Android/Pixel/Samsung первым идёт системный диалог Doze (именно
      * он меняет PowerManager.isIgnoringBatteryOptimizations), затем список

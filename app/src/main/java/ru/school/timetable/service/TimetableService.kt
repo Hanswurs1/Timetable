@@ -115,6 +115,10 @@ class TimetableService : Service() {
                 stopLiveAndSelf(reason = "showForeground failed", failure = true)
                 return
             }
+            // На части OEM повторный startForeground с тем же ID не перерисовывает
+            // карточку на локскрине после loadingNotification; явный notify
+            // гарантирует обновление Chronometer.
+            container.notificationPublisher.post(prepared.notification)
 
             val configuredSignal = signalKind != null && signalOffset > 0 &&
                 isConfiguredSignal(snapshot.settings, signalKind, signalOffset)

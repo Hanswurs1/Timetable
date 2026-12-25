@@ -15,6 +15,7 @@ import ru.school.timetable.core.TimeProvider
 import ru.school.timetable.domain.model.ActiveWindow
 import ru.school.timetable.domain.model.SignalOccurrence
 import ru.school.timetable.domain.model.SignalRule
+import ru.school.timetable.service.TimetableService
 import java.time.Instant
 
 data class PlannedSignal(
@@ -247,9 +248,26 @@ class AlarmScheduler(
         return safe.toEpochMilli()
     }
 
+    /**
+     * PendingIntent напрямую на TimetableService: на Android 12+ агрессивные
+     * прошивки могут замораживать broadcast-receiver, тогда как foreground-service
+     * PendingIntent в setAlarmClock имеет системный иммунитет уровня будильника.
+     * Legacy-broadcast остаётся только для отмены старых pending-интентов.
+     */
     private fun cancel(action: String, requestCode: Int) {
-        val pending = pendingAlarm(action, requestCode)
-        runCatching { alarmManager.cancel(pending) }
+        runCatching { alarmManager.cancel(pendingAlarm(action, requestCode)) }
+        val legacyIntent = Intent(context, AlarmReceiver::class.java).apply {
+            this.action = action
+        }
+        val legacyPending = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            legacyIntent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        )
+        if (legacyPending != null) {
+            runCatching { alarmManager.cancel(legacyPending) }
+        }
     }
 
     private fun pendingAlarm(
@@ -257,11 +275,15 @@ class AlarmScheduler(
         requestCode: Int,
         extras: Intent.() -> Unit = {},
     ): PendingIntent {
-        val intent = Intent(context, AlarmReceiver::class.java).apply {
-            this.action = action
+        val serviceAction = if (action == AlarmContract.ACTION_SIGNAL) {
+            TimetableService.ACTION_SIGNAL
+        } else {
+            TimetableService.ACTION_REFRESH
+        }
+        val intent = TimetableService.intent(context, serviceAction).apply {
             extras()
         }
-        return PendingIntent.getBroadcast(
+        return PendingIntent.getForegroundService(
             context,
             requestCode,
             intent,
