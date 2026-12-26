@@ -9,10 +9,11 @@ import ru.school.timetable.data.prefs.localized
 import java.time.DayOfWeek
 
 /** Разрешение [DisplayText] для Android-контекста (уведомления, сервис). */
-fun DisplayText.resolve(context: Context): String {
-    val localized = context.localized()
-    return resolve(localized, localized.resources.getStringArray(R.array.weekdays_short))
-}
+fun DisplayText.resolve(context: Context): String = resolveLocalized(context.localized())
+
+/** Разрешение [DisplayText] для уже локализованного контекста (например, виджет). */
+fun DisplayText.resolveLocalized(localized: Context): String =
+    resolve(localized, localized.resources.getStringArray(R.array.weekdays_short))
 
 /** Разрешение [DisplayText] внутри Compose-экрана. */
 @Composable

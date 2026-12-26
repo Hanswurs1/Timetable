@@ -542,4 +542,14 @@
 
     <string name="week_parity_every">все недели</string>
 
+    <!-- Виджет на рабочий стол -->
+    <string name="widget_label">Расписание</string>
+    <string name="widget_description">Текущий урок, перемена и следующий урок по расписанию</string>
+    <string name="widget_time_until">до %1$s</string>
+    <string name="widget_time_starts">начало в %1$s</string>
+    <string name="widget_next_lesson">Далее: %1$s</string>
+    <string name="widget_next_lesson_room">Далее: %1$s · %2$s</string>
+    <string name="widget_unavailable">Нет данных расписания</string>
+    <string name="widget_unavailable_hint">Откройте приложение, чтобы загрузить расписание</string>
+
 </resources>

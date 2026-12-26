@@ -25,6 +25,7 @@ import ru.school.timetable.data.prefs.AppSettings
 import ru.school.timetable.data.prefs.SignalMode
 import ru.school.timetable.domain.model.SignalKind
 import ru.school.timetable.notifications.NotificationContract
+import ru.school.timetable.widget.TimetableWidgetUpdater
 
 /**
  * Единственный foreground service приложения.
@@ -89,6 +90,7 @@ class TimetableService : Service() {
             // Пробуждение сервиса — факт для диагностики (без ADB видно, что
             // setAlarmClock сработал в фоне и с каким action).
             container.serviceSupervisor.recordWakeup(action)
+            TimetableWidgetUpdater.updateAll(applicationContext)
             val snapshot = container.snapshotRepository.load()
             val zone = container.timeProvider.zone()
             val now = container.timeProvider.now()

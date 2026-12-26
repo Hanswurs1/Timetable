@@ -529,4 +529,14 @@
 
     <string name="week_parity_every">all weeks</string>
 
+    <!-- Home screen widget -->
+    <string name="widget_label">Timetable</string>
+    <string name="widget_description">Current lesson, break and next lesson from your timetable</string>
+    <string name="widget_time_until">until %1$s</string>
+    <string name="widget_time_starts">starts at %1$s</string>
+    <string name="widget_next_lesson">Next: %1$s</string>
+    <string name="widget_next_lesson_room">Next: %1$s · %2$s</string>
+    <string name="widget_unavailable">Timetable unavailable</string>
+    <string name="widget_unavailable_hint">Open the app to load your timetable</string>
+
 </resources>

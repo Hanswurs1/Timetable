@@ -45,6 +45,18 @@
             </intent-filter>
         </activity>
 
+        <receiver
+            android:name=".widget.TimetableWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/timetable_widget_info" />
+        </receiver>
+
         <!--
           FGS типа specialUse, а не dataSync: dataSync на Android 15+ имеет
           шестичасовой лимит и не подходит для живого уведомления в течение учебного

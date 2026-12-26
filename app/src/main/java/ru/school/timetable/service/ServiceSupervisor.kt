@@ -25,6 +25,7 @@ import ru.school.timetable.core.EnergyContract
 import ru.school.timetable.data.TimetableRepository
 import ru.school.timetable.domain.model.ActiveWindow
 import ru.school.timetable.notifications.NotificationPublisher
+import ru.school.timetable.widget.TimetableWidgetUpdater
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -114,6 +115,7 @@ class ServiceSupervisor(
         alarmScheduler.scheduleAll(now = now, immediateIfActive = immediate)
         homeworkReminderScheduler.schedule()
         reconcile(now = now, zone = zone, forceStart = immediate)
+        TimetableWidgetUpdater.updateAll(context)
     }
 
     /**
@@ -163,6 +165,7 @@ class ServiceSupervisor(
         homeworkReminderScheduler.schedule()
         val snapshot = snapshotRepository.load()
         if (!isInsideWindow(snapshot, now, zone)) stopLiveService()
+        TimetableWidgetUpdater.updateAll(context)
     }
 
     /**
