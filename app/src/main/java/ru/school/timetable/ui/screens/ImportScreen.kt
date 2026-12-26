@@ -6,6 +6,8 @@
 package ru.school.timetable.ui.screens
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -68,6 +70,9 @@ import java.time.format.FormatStyle
 /** Куда применять импортированные уроки: в неделю или на одну дату. */
 private enum class ImportTarget { WEEK, DATE }
 
+/** Файл docs/CHATBOT_PROMPT.md, упакованный в assets через sourceSets main. */
+private const val CHATBOT_PROMPT_ASSET = "CHATBOT_PROMPT.md"
+
 @Composable
 fun ImportScreen(
     viewModel: MainViewModel,
@@ -112,6 +117,26 @@ fun ImportScreen(
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
+    val copyChatbotPrompt: () -> Unit = {
+        val copied = runCatching {
+            val prompt = context.assets.open(CHATBOT_PROMPT_ASSET)
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readText() }
+            val clipboard = context.getSystemService(ClipboardManager::class.java)
+                ?: error("Clipboard service is unavailable")
+            clipboard.setPrimaryClip(
+                ClipData.newPlainText(
+                    context.getString(R.string.import_copy_prompt),
+                    prompt,
+                ),
+            )
+        }.isSuccess
+        showMessage(
+            context.getString(
+                if (copied) R.string.import_prompt_copied else R.string.message_copy_failed,
+            ),
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -138,6 +163,12 @@ fun ImportScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        OutlinedButton(
+            onClick = copyChatbotPrompt,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.import_copy_prompt))
+        }
         OutlinedTextField(
             value = text,
             onValueChange = { text = it.take(20_000) },

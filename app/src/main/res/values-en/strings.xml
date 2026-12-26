@@ -463,6 +463,8 @@
     <string name="settings_import_text">Import schedule from text</string>
     <string name="import_title">Import from text</string>
     <string name="import_hint">Paste lines like “1. Math 8:00–8:45”. A day can be set with a heading such as “Monday”. Lines without a heading go to the selected day.</string>
+    <string name="import_copy_prompt">Copy chatbot prompt</string>
+    <string name="import_prompt_copied">Chatbot prompt copied</string>
     <string name="import_text_label">Schedule text</string>
     <string name="import_day">Day without a heading</string>
     <string name="import_preview_title">Preview</string>

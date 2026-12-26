@@ -74,6 +74,9 @@ android {
     }
 
     sourceSets {
+        // Промт для чат-бота лежит в docs/CHATBOT_PROMPT.md и читается из APK
+        // как asset, чтобы не держать вторую копию текста в ресурсах.
+        getByName("main").assets.srcDir("$rootDir/docs")
         getByName("androidTest").assets.srcDir("$projectDir/schemas")
     }
 }
