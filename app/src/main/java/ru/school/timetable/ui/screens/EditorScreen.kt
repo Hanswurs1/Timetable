@@ -66,6 +66,7 @@ import ru.school.timetable.domain.model.WeekParity
 import ru.school.timetable.domain.model.resolveBellTime
 import ru.school.timetable.ui.MainViewModel
 import ru.school.timetable.ui.components.LessonContentDialog
+import ru.school.timetable.ui.components.QrShareDialog
 import ru.school.timetable.ui.components.SectionCard
 import ru.school.timetable.ui.components.TimeButton
 import ru.school.timetable.ui.components.TimePickerDialog
@@ -130,6 +131,7 @@ fun EditorScreen(
     var addingBell by remember { mutableStateOf(false) }
     var showCopyDialog by remember { mutableStateOf(false) }
     var showSaveTemplate by remember { mutableStateOf(false) }
+    var showQrShare by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var deletingSelection by remember { mutableStateOf(false) }
 
@@ -517,8 +519,17 @@ fun EditorScreen(
                     }
                 }
             }
-            OutlinedButton(onClick = { showSaveTemplate = true }) {
+            OutlinedButton(
+                onClick = { showSaveTemplate = true },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text(stringResource(R.string.editor_save_template))
+            }
+            OutlinedButton(
+                onClick = { showQrShare = true },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.qr_share_button))
             }
         }
 
@@ -636,6 +647,13 @@ fun EditorScreen(
                 showSaveTemplate = false
                 showMessage(msgTemplateSaved)
             },
+        )
+    }
+
+    if (showQrShare) {
+        QrShareDialog(
+            timetable = snapshot,
+            onDismiss = { showQrShare = false },
         )
     }
 

@@ -1001,6 +1001,50 @@ class TimetableRepository(
         }
     }
 
+    /**
+     * Применяет шаблон из QR-кода к активному профилю: в одной транзакции
+     * заменяет уроки, звонки и выходные, не трогая разовые замены, каникулы и
+     * домашние задания. Урокам выдаются новые id, чтобы исключить конфликт с
+     * другими профилями (id уроков — глобальный первичный ключ). Активная
+     * смена переключается на смену из QR-кода, если она там указана.
+     */
+    suspend fun applyWeekTemplatePayload(payload: WeekTemplatePayload) = withContext(ioDispatcher) {
+        val profileId = activeProfileId()
+        val importedShift = (payload.lessons.firstOrNull()?.lesson?.shift
+            ?: payload.bellTimes.firstOrNull()?.shift)
+            ?.let { runCatching { Shift.valueOf(it) }.getOrNull() }
+        db.withTransaction {
+            dao.clearWeekdaysForProfile(profileId)
+            dao.clearLessonsForProfile(profileId)
+            dao.clearBellTimesForProfile(profileId)
+            dao.upsertWeekdays(
+                payload.weekdays.map { WeekdayEntity(profileId, it.dayOfWeek, it.isDayOff) },
+            )
+            dao.upsertBellTimes(
+                payload.bellTimes.map {
+                    BellTimeEntity(
+                        profileId = profileId,
+                        shift = it.shift,
+                        number = it.number,
+                        startMinute = it.startMinute,
+                        endMinute = it.endMinute,
+                        dayOfWeek = it.dayOfWeek,
+                    )
+                },
+            )
+            dao.upsertLessons(
+                payload.lessons.map { entry ->
+                    entry.lesson.copy(id = UUID.randomUUID().toString())
+                        .toEntity(profileId, DayOfWeek.of(entry.dayOfWeek))
+                },
+            )
+            if (importedShift != null) {
+                val meta = dao.getMeta() ?: defaultMeta()
+                dao.upsertMeta(meta.copy(activeShift = importedShift.name))
+            }
+        }
+    }
+
     suspend fun deleteWeekTemplate(id: String) = withContext(ioDispatcher) {
         dao.deleteWeekTemplate(id)
     }

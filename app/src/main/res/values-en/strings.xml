@@ -529,6 +529,34 @@
 
     <string name="week_parity_every">all weeks</string>
 
+    <!-- Offline QR timetable exchange -->
+    <string name="qr_exchange_title">QR code exchange</string>
+    <string name="qr_scan_hint">Share your timetable with a classmate offline: scan the QR code on their screen.</string>
+    <string name="qr_scan_button">Scan QR code</string>
+    <string name="qr_camera_permission_title">Camera access</string>
+    <string name="qr_camera_permission_explanation">The camera is used only to scan the timetable QR code. It works offline and is released immediately after scanning or closing the scanner.</string>
+    <string name="qr_camera_permission_denied">Camera access was denied. Allow it in the app settings to scan a QR code.</string>
+    <string name="qr_permission_allow">Allow</string>
+    <string name="qr_permission_open_settings">Open settings</string>
+    <string name="qr_permission_settings_failed">Could not open settings</string>
+    <string name="qr_scanner_hint">Point the camera at the timetable QR code</string>
+    <string name="qr_scanner_invalid">This is not a Timetable schedule QR code</string>
+    <string name="qr_scanner_unavailable">Could not open the camera</string>
+    <string name="qr_close">Close</string>
+    <string name="qr_preview_title">Timetable found</string>
+    <string name="qr_preview_count">Lessons: %1$d</string>
+    <string name="qr_preview_empty">The QR code contains no lessons.</string>
+    <string name="qr_preview_lesson">%1$s · %2$s–%3$s</string>
+    <string name="qr_preview_warning">The active profile\'s lessons, bells and days off will be replaced.</string>
+    <string name="qr_import_button">Import</string>
+    <string name="qr_import_success">Timetable imported from QR code</string>
+    <string name="qr_import_failed">Could not import the timetable</string>
+    <string name="qr_share_button">Share via QR code</string>
+    <string name="qr_share_title">Timetable QR code</string>
+    <string name="qr_share_hint">Show this code to a classmate</string>
+    <string name="qr_share_description">Timetable QR code</string>
+    <string name="qr_share_failed">Could not create the QR code: the timetable is too large</string>
+
     <!-- Home screen widget -->
     <string name="widget_label">Timetable</string>
     <string name="widget_description">Current lesson, break and next lesson from your timetable</string>

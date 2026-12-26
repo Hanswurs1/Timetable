@@ -5,6 +5,13 @@
 
 package ru.school.timetable.ui.screens
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -13,9 +20,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -41,9 +50,12 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import ru.school.timetable.R
+import ru.school.timetable.data.WeekTemplatePayload
 import ru.school.timetable.domain.import.TimetableTextParser
 import ru.school.timetable.ui.MainViewModel
+import ru.school.timetable.ui.components.QrScannerDialog
 import ru.school.timetable.ui.components.SectionCard
 import ru.school.timetable.ui.components.formatMinuteOfDay
 import java.time.DayOfWeek
@@ -79,6 +91,28 @@ fun ImportScreen(
     val weekdays = stringArrayResource(R.array.weekdays_full)
     val context = LocalContext.current
 
+    var showScanner by rememberSaveable { mutableStateOf(false) }
+    var scannedPayload by remember { mutableStateOf<WeekTemplatePayload?>(null) }
+    var showCameraPermissionDialog by rememberSaveable { mutableStateOf(false) }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            showScanner = true
+        } else {
+            showCameraPermissionDialog = true
+        }
+    }
+    val startQrScanner: () -> Unit = {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            showScanner = true
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -86,6 +120,19 @@ fun ImportScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        SectionCard(title = stringResource(R.string.qr_exchange_title)) {
+            Text(
+                text = stringResource(R.string.qr_scan_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = startQrScanner,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.qr_scan_button))
+            }
+        }
         Text(
             text = stringResource(R.string.import_hint),
             style = MaterialTheme.typography.bodySmall,
@@ -286,6 +333,174 @@ fun ImportScreen(
         // Предупреждение о полной замене уже показано выше; кнопка выключена,
         // пока парсер не нашёл ни одной валидной строки.
     }
+
+    if (showScanner) {
+        QrScannerDialog(
+            onDismiss = { showScanner = false },
+            onScanned = { payload ->
+                // Сначала закрываем сканер: диалог уходит из композиции и
+                // немедленно освобождает камеру, затем показываем предпросмотр.
+                showScanner = false
+                scannedPayload = payload
+            },
+        )
+    }
+
+    if (showCameraPermissionDialog) {
+        AlertDialog(
+            onDismissRequest = { showCameraPermissionDialog = false },
+            title = { Text(stringResource(R.string.qr_camera_permission_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.qr_camera_permission_explanation))
+                    Text(
+                        text = stringResource(R.string.qr_camera_permission_denied),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showCameraPermissionDialog = false
+                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    },
+                ) {
+                    Text(stringResource(R.string.qr_permission_allow))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showCameraPermissionDialog = false
+                        val intent = Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", context.packageName, null),
+                        )
+                        val opened = runCatching { context.startActivity(intent) }.isSuccess
+                        if (!opened) {
+                            showMessage(context.getString(R.string.qr_permission_settings_failed))
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.qr_permission_open_settings))
+                }
+            },
+        )
+    }
+
+    scannedPayload?.let { payload ->
+        QrImportPreviewDialog(
+            payload = payload,
+            onDismiss = { scannedPayload = null },
+            onImport = {
+                viewModel.applyQrSchedule(payload) { success ->
+                    if (success) scannedPayload = null
+                    showMessage(
+                        context.getString(
+                            if (success) R.string.qr_import_success else R.string.qr_import_failed,
+                        ),
+                    )
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun QrImportPreviewDialog(
+    payload: WeekTemplatePayload,
+    onDismiss: () -> Unit,
+    onImport: () -> Unit,
+) {
+    val weekdaysFull = stringArrayResource(R.array.weekdays_full)
+    val lessons = remember(payload) {
+        payload.lessons.sortedWith(
+            compareBy(
+                { it.dayOfWeek },
+                { it.lesson.number },
+                { it.lesson.startMinute },
+                { it.lesson.title },
+            ),
+        )
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.qr_preview_title)) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 320.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.qr_preview_count, lessons.size),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (lessons.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.qr_preview_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    lessons.forEach { entry ->
+                        val lesson = entry.lesson
+                        val dayName = weekdaysFull.getOrElse(entry.dayOfWeek - 1) {
+                            entry.dayOfWeek.toString()
+                        }
+                        val title = if (lesson.title.isBlank()) {
+                            stringResource(R.string.lesson_plain, lesson.number)
+                        } else {
+                            lesson.title
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(
+                                    R.string.import_preview_day_line,
+                                    dayName,
+                                    lesson.number,
+                                    title,
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.qr_preview_lesson,
+                                    lesson.room.ifBlank { "—" },
+                                    formatMinuteOfDay(lesson.startMinute),
+                                    formatMinuteOfDay(lesson.endMinute),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.qr_preview_warning),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onImport,
+                enabled = lessons.isNotEmpty(),
+            ) {
+                Text(stringResource(R.string.qr_import_button))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
 }
 
 private fun TimetableTextParser.IssueReason.stringRes(): Int = when (this) {

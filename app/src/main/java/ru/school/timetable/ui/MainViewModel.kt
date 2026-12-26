@@ -20,6 +20,7 @@ import ru.school.timetable.core.EnergyContract
 import ru.school.timetable.core.TimeProvider
 import ru.school.timetable.data.DayTemplate
 import ru.school.timetable.data.ProfileTimetable
+import ru.school.timetable.data.WeekTemplatePayload
 import ru.school.timetable.data.prefs.AccentChoice
 import ru.school.timetable.data.prefs.AppLanguage
 import ru.school.timetable.data.prefs.AppLocale
@@ -411,6 +412,16 @@ class MainViewModel(
         viewModelScope.launch {
             val result = mutateSchedule("apply week template") {
                 timetableRepository.applyWeekTemplate(id)
+            }
+            onResult(result.isSuccess)
+        }
+    }
+
+    /** Применяет расписание, полученное из QR-кода, к активному профилю. */
+    fun applyQrSchedule(payload: WeekTemplatePayload, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val result = mutateSchedule("apply QR schedule") {
+                timetableRepository.applyWeekTemplatePayload(payload)
             }
             onResult(result.isSuccess)
         }
