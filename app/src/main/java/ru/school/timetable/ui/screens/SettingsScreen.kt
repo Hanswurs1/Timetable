@@ -680,11 +680,6 @@ fun SettingsScreen(
                 ) {
                     Text(stringResource(R.string.battery_action))
                 }
-                OutlinedButton(
-                    onClick = { viewModel.openApplicationDetailsSettings(context) },
-                ) {
-                    Text(stringResource(R.string.battery_app_details_action))
-                }
             }
             OutlinedButton(onClick = onOpenExceptions, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.settings_exceptions))

@@ -320,31 +320,21 @@ class ServiceSupervisor(
         isAggressiveOemBrand(Build.MANUFACTURER, Build.BRAND)
 
     /**
-     * Открывает системные настройки батареи с деградацией по цепочке.
-     * На чистых Android/Pixel/Samsung первым идёт системный диалог Doze (именно
-     * он меняет PowerManager.isIgnoringBatteryOptimizations), затем список
-     * оптимизации и карточка приложения. На агрессивных OEM (ColorOS, MIUI/HyperOS,
-     * Funtouch, EMUI) прямой запрос молча закрывается без UI, поэтому первыми
-     * открываем список оптимизации и карточку приложения — там находятся реальные
-     * OEM-тумблеры «Не экономить / Автозапуск». Возвращает true, если экран
-     * настроек удалось открыть. Реальное исключение проверяется только через
-     * PowerManager.isIgnoringBatteryOptimizations при возврате в приложение:
-     * сам факт открытия экрана подтверждением не считается.
+     * Открывает системные настройки батареи. Первым всегда идёт системный
+     * запрос исключения ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: именно он
+     * показывает окно «Разрешить» или экран с тумблером для приложения. Список
+     * ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS не используем: на части прошивок
+     * он показывает только уже исключённые приложения без возможности добавить
+     * новое. Если запрос не обработан, открываем карточку приложения, где лежат
+     * OEM-тумблеры «Батарея / Автозапуск / Работа в фоне». Реальное исключение
+     * проверяется только через PowerManager.isIgnoringBatteryOptimizations при
+     * возврате в приложение: сам факт открытия экрана подтверждением не считается.
      */
     fun openBatteryOptimizationSettings(context: Context): Boolean {
-        val intents = if (isAggressiveOem()) {
-            listOf(
-                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
-                applicationDetailsIntent(context),
-                batteryOptimizationIntent(context),
-            )
-        } else {
-            listOf(
-                batteryOptimizationIntent(context),
-                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
-                applicationDetailsIntent(context),
-            )
-        }
+        val intents = listOf(
+            batteryOptimizationIntent(context),
+            applicationDetailsIntent(context),
+        )
         return intents.any { intent ->
             runCatching { context.startActivity(intent) }.isSuccess
         }
