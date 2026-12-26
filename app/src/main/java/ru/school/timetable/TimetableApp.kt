@@ -68,7 +68,6 @@ class AppContainer(
         context = appContext,
         applicationScope = applicationScope,
         snapshotRepository = snapshotRepository,
-        settingsRepository = settingsRepository,
         timetableRepository = timetableRepository,
         alarmScheduler = alarmScheduler,
         homeworkReminderScheduler = homeworkReminderScheduler,

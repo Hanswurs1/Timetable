@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.school.timetable.R
 import ru.school.timetable.core.AppLog
 import ru.school.timetable.domain.model.SignalKind
@@ -79,7 +78,6 @@ fun DiagnosticsScreen(
     val notificationGranted = rememberSystemState { notificationsGranted(context) }
     val exactGranted = rememberSystemState { exactAlarmsGranted(context) }
     val batteryIgnored = rememberSystemState { batteryOptimizationIgnored(context) }
-    val settings by viewModel.settings.collectAsStateWithLifecycle()
     var refreshTick by remember { mutableIntStateOf(0) }
     val serviceDiagPrefs = remember(context) {
         context.getSharedPreferences(ServiceSupervisor.DIAG_PREFS, Context.MODE_PRIVATE)
@@ -274,32 +272,30 @@ fun DiagnosticsScreen(
                     Text(stringResource(R.string.permission_exact_action))
                 }
             }
-            // Диагностика показывает честный системный статус. Если пользователь
-            // уже подтвердил исключение вручную, а прошивка (ColorOS/MIUI) флаг не
-            // обновила, объясняем это и не блокируем бесконечным предупреждением:
-            // компактная кнопка повторного открытия настроек остаётся доступной.
-            val batteryConfirmed = settings.batteryOptimizationConfirmed
+            // Статус батареи — честный системный флаг PowerManager. Ручное
+            // «подтверждение» по факту открытия настроек не используется: иначе
+            // приложение показывает зелёный статус, пока система всё ещё душит
+            // фоновую работу. Если флаг не снят, пользователю доступны обе
+            // кнопки: системный запрос исключения и карточка приложения с
+            // OEM-тумблерами «Автозапуск / Работа в фоне».
             StateCheck(
                 title = stringResource(R.string.diagnostics_battery),
                 ok = batteryIgnored,
                 detail = stringResource(
-                    when {
-                        batteryIgnored -> R.string.diagnostics_battery_ok
-                        batteryConfirmed -> R.string.diagnostics_battery_confirmed
-                        else -> R.string.diagnostics_battery_no
-                    },
+                    if (batteryIgnored) R.string.diagnostics_battery_ok
+                    else R.string.diagnostics_battery_no,
                 ),
             )
-            if (viewModel.isAggressiveOem() && !batteryIgnored) {
+            if (!batteryIgnored) {
                 Text(
-                    text = stringResource(R.string.diagnostics_oem_battery_hint),
+                    text = stringResource(R.string.diagnostics_battery_still_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (batteryConfirmed && !batteryIgnored) {
+            if (viewModel.isAggressiveOem() && !batteryIgnored) {
                 Text(
-                    text = stringResource(R.string.diagnostics_battery_confirmed_note),
+                    text = stringResource(R.string.diagnostics_oem_battery_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -308,15 +304,7 @@ fun DiagnosticsScreen(
                 OutlinedButton(
                     onClick = { viewModel.openBatteryOptimizationSettings(context) },
                 ) {
-                    Text(
-                        stringResource(
-                            if (batteryConfirmed) {
-                                R.string.battery_action_reopen
-                            } else {
-                                R.string.battery_action
-                            },
-                        ),
-                    )
+                    Text(stringResource(R.string.battery_action))
                 }
             }
             // Отдельный OEM-тумблер: автозапуск и «без ограничений» для фоновой

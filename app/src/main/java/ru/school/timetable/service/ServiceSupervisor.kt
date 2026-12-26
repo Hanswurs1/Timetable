@@ -23,7 +23,6 @@ import ru.school.timetable.core.SystemTimeProvider
 import ru.school.timetable.core.TimeProvider
 import ru.school.timetable.core.EnergyContract
 import ru.school.timetable.data.TimetableRepository
-import ru.school.timetable.data.prefs.SettingsRepository
 import ru.school.timetable.domain.model.ActiveWindow
 import ru.school.timetable.notifications.NotificationPublisher
 import java.time.Duration
@@ -46,7 +45,6 @@ class ServiceSupervisor(
     private val context: Context,
     private val applicationScope: CoroutineScope,
     private val snapshotRepository: SnapshotRepository,
-    private val settingsRepository: SettingsRepository,
     private val timetableRepository: TimetableRepository,
     private val alarmScheduler: AlarmScheduler,
     private val homeworkReminderScheduler: HomeworkReminderScheduler,
@@ -321,19 +319,6 @@ class ServiceSupervisor(
     fun isAggressiveOem(): Boolean =
         isAggressiveOemBrand(Build.MANUFACTURER, Build.BRAND)
 
-    /** Пользователь подтвердил исключение из оптимизации батареи. */
-    suspend fun confirmBatteryOptimization(value: Boolean = true) {
-        settingsRepository.setBatteryOptimizationConfirmed(value)
-    }
-
-    /**
-     * Синхронно фиксирует подтверждение в SharedPreferences до открытия
-     * системных настроек: OEM может убить процесс сразу после startActivity.
-     */
-    fun confirmBatteryOptimizationSync(value: Boolean = true) {
-        settingsRepository.persistBatteryOptimizationConfirmedSync(value)
-    }
-
     /**
      * Открывает системные настройки батареи с деградацией по цепочке.
      * На чистых Android/Pixel/Samsung первым идёт системный диалог Doze (именно
@@ -342,7 +327,9 @@ class ServiceSupervisor(
      * Funtouch, EMUI) прямой запрос молча закрывается без UI, поэтому первыми
      * открываем список оптимизации и карточку приложения — там находятся реальные
      * OEM-тумблеры «Не экономить / Автозапуск». Возвращает true, если экран
-     * настроек удалось открыть.
+     * настроек удалось открыть. Реальное исключение проверяется только через
+     * PowerManager.isIgnoringBatteryOptimizations при возврате в приложение:
+     * сам факт открытия экрана подтверждением не считается.
      */
     fun openBatteryOptimizationSettings(context: Context): Boolean {
         val intents = if (isAggressiveOem()) {

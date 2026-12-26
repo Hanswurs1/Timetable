@@ -664,33 +664,26 @@ fun SettingsScreen(
         }
 
         SectionCard(title = stringResource(R.string.settings_more)) {
-            // Если прошивка не обновляет системный флаг, но пользователь уже
-            // подтвердил исключение, не оставляем карточку вечно красной.
-            val batteryConfirmed = settings.batteryOptimizationConfirmed
+            // Статус батареи — только реальный системный флаг. Открытие настроек
+            // само по себе не считается подтверждением: если пользователь вернулся
+            // без исключения из оптимизации, карточка остаётся предупреждающей.
             StateCheck(
                 title = stringResource(R.string.battery_title),
-                ok = batteryIgnored || batteryConfirmed,
+                ok = batteryIgnored,
                 detail = stringResource(
-                    when {
-                        batteryIgnored -> R.string.battery_granted
-                        batteryConfirmed -> R.string.battery_confirmed_system_off
-                        else -> R.string.battery_text
-                    },
+                    if (batteryIgnored) R.string.battery_granted else R.string.battery_text,
                 ),
             )
             if (!batteryIgnored) {
                 OutlinedButton(
                     onClick = { viewModel.openBatteryOptimizationSettings(context) },
                 ) {
-                    Text(
-                        stringResource(
-                            if (batteryConfirmed) {
-                                R.string.battery_action_reopen
-                            } else {
-                                R.string.battery_action
-                            },
-                        ),
-                    )
+                    Text(stringResource(R.string.battery_action))
+                }
+                OutlinedButton(
+                    onClick = { viewModel.openApplicationDetailsSettings(context) },
+                ) {
+                    Text(stringResource(R.string.battery_app_details_action))
                 }
             }
             OutlinedButton(onClick = onOpenExceptions, modifier = Modifier.fillMaxWidth()) {

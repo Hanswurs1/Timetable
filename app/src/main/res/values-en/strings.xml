@@ -62,11 +62,9 @@
     <string name="permission_exact_home">Without exact alarms lesson boundaries may fire late.</string>
     <string name="permission_exact_action">Open settings</string>
     <string name="battery_title">Battery optimization</string>
-    <string name="battery_text">Some firmware delays alarms. Allow the app to run without battery optimization.</string>
+    <string name="battery_text">The system reports that battery optimization is on and may delay alarms. Exempt the app from optimization.</string>
     <string name="battery_granted">The app is exempt from battery optimization.</string>
     <string name="battery_action">Exempt from optimization</string>
-    <string name="battery_action_reopen">Open settings again</string>
-    <string name="battery_confirmed_system_off">Confirmed manually, but the system still reports optimization. Check the toggle in app settings.</string>
     <string name="battery_app_details_action">App settings (Auto-launch / Background)</string>
 
     <string name="home_permissions_title">Needs attention</string>
@@ -268,9 +266,8 @@
     <string name="diagnostics_exact_yes">Granted</string>
     <string name="diagnostics_exact_no">Not granted — timing is not guaranteed</string>
     <string name="diagnostics_battery_ok">Exempt from optimization</string>
-    <string name="diagnostics_battery_no">May delay alarms</string>
-    <string name="diagnostics_battery_confirmed">Confirmed manually; firmware may hide the status</string>
-    <string name="diagnostics_battery_confirmed_note">You already opened the battery settings and confirmed the exemption. Some firmware (ColorOS, MIUI, etc.) does not update the system Doze status even with background-work permission granted, so this may keep showing as not exempted.</string>
+    <string name="diagnostics_battery_no">Optimization is on — alarms may be delayed</string>
+    <string name="diagnostics_battery_still_hint">If the screen that opens has no matching toggle, open App settings → Battery and choose Unrestricted / Don’t optimize.</string>
     <string name="diagnostics_oem_battery_hint">On this firmware enable both toggles: 1) “No restrictions / Don’t optimize” in battery optimization (the exclusion button); 2) “Auto-launch / Background activity” in the app details screen (the app settings button).</string>
     <string name="diagnostics_alarms">Alarm plan</string>
     <string name="diagnostics_loading">Loading plan…</string>

@@ -65,11 +65,9 @@
     <string name="permission_exact_home">Без точных будильников границы урока могут срабатывать с задержкой.</string>
     <string name="permission_exact_action">Открыть настройки</string>
     <string name="battery_title">Оптимизация батареи</string>
-    <string name="battery_text">Некоторые прошивки могут задерживать будильники. Разрешите работу без оптимизации.</string>
+    <string name="battery_text">Система сообщает, что оптимизация батареи включена: будильники могут задерживаться. Исключите приложение из оптимизации.</string>
     <string name="battery_granted">Приложение исключено из оптимизации батареи.</string>
     <string name="battery_action">Исключить из оптимизации</string>
-    <string name="battery_action_reopen">Открыть настройки ещё раз</string>
-    <string name="battery_confirmed_system_off">Подтверждено вручную, но система всё ещё сообщает об оптимизации. Проверьте тумблер в настройках приложения.</string>
     <string name="battery_app_details_action">Настройки приложения (Автозапуск / Фон)</string>
 
     <!-- Главный экран -->
@@ -278,9 +276,8 @@
     <string name="diagnostics_exact_yes">Разрешены</string>
     <string name="diagnostics_exact_no">Не разрешены — точность не гарантируется</string>
     <string name="diagnostics_battery_ok">Исключено из оптимизации</string>
-    <string name="diagnostics_battery_no">Может задерживать будильники</string>
-    <string name="diagnostics_battery_confirmed">Подтверждено вручную; прошивка может скрывать статус</string>
-    <string name="diagnostics_battery_confirmed_note">Вы уже открывали настройки батареи и подтвердили исключение. Некоторые прошивки (ColorOS, MIUI и др.) не обновляют системный статус Doze даже при включённом разрешении фоновой работы, поэтому здесь может оставаться «не исключено».</string>
+    <string name="diagnostics_battery_no">Оптимизация включена — будильники могут задерживаться</string>
+    <string name="diagnostics_battery_still_hint">Если в открывшемся окне не оказалось нужного переключателя, откройте «Настройки приложения» → «Батарея» и выберите «Без ограничений» / «Не оптимизировать».</string>
     <string name="diagnostics_oem_battery_hint">На этой прошивке включите оба тумблера: 1) «Не экономить / Без ограничений» в оптимизации батареи (кнопка «Исключить из оптимизации»); 2) «Автозапуск / Работа в фоне» в карточке приложения (кнопка «Настройки приложения»).</string>
     <string name="diagnostics_alarms">План будильников</string>
     <string name="diagnostics_loading">Загрузка плана…</string>

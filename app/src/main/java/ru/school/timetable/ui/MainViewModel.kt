@@ -128,7 +128,7 @@ class MainViewModel(
         // Любое изменение расписания или настроек пересобирает alarm-план и
         // приводит FGS в соответствие с актуальным окном. Collect идёт только
         // пока процесс/VM живы; это не фоновый цикл. immediate=false: UI-флаги
-        // (тема, язык, batteryOptimizationConfirmed) не должны перезаписывать
+        // (тема, язык и т.п.) не должны перезаписывать
         // активный setAlarmClock на now + 2s; immediate=true остаётся у явных
         // правок расписания (mutateSchedule) и импорта резервной копии.
         viewModelScope.launch {
@@ -520,25 +520,17 @@ class MainViewModel(
     }
 
     /**
-     * Пользователь открыл системные настройки батареи и подтвердил исключение.
-     * Флаг нужен прошивкам, где системный isIgnoringBatteryOptimizations не
-     * обновляется даже после выдачи разрешения (иначе настройка вечно красная).
-     * Подтверждение и сам переход — часть OEM-политики ServiceSupervisor.
+     * Открывает системные настройки батареи. Реальное исключение из оптимизации
+     * не подменяется ручным флагом: UI читает только системный
+     * PowerManager.isIgnoringBatteryOptimizations при каждом возврате в приложение.
      */
-    fun openBatteryOptimizationSettings(context: Context): Boolean {
-        container.serviceSupervisor.confirmBatteryOptimizationSync(true)
-        viewModelScope.launch { container.serviceSupervisor.confirmBatteryOptimization(true) }
-        return container.serviceSupervisor.openBatteryOptimizationSettings(context)
-    }
+    fun openBatteryOptimizationSettings(context: Context): Boolean =
+        container.serviceSupervisor.openBatteryOptimizationSettings(context)
 
     fun openApplicationDetailsSettings(context: Context): Boolean =
         container.serviceSupervisor.openApplicationDetailsSettings(context)
 
     fun isAggressiveOem(): Boolean = container.serviceSupervisor.isAggressiveOem()
-
-    fun updateBatteryOptimizationConfirmed(value: Boolean) = viewModelScope.launch {
-        container.serviceSupervisor.confirmBatteryOptimization(value)
-    }
 
     private suspend fun rescheduleHomeworkReminder() {
         runCatching { container.homeworkReminderScheduler.schedule() }
