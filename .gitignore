@@ -14,3 +14,11 @@ build/
 *.jks
 *.keystore
 /key.properties
+
+# Local AI skills / tooling
+/.agents/
+/.opencode/
+/skills-lock.json
+
+# Signing material (if placed in repo root)
+/keys/
