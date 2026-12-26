@@ -37,7 +37,7 @@ import ru.school.timetable.presentation.resolveLocalized
 import ru.school.timetable.ui.theme.timetableColorScheme
 
 /**
- * Офлайн-виджет «Расписание» на рабочий стол (Jetpack Glance).
+ * Офлайн-виджет «Timetable» на рабочий стол (Jetpack Glance).
  *
  * Данные читаются из того же [ru.school.timetable.core.SnapshotRepository], что
  * использует сервис и главный экран, а состояние сегмента — из
