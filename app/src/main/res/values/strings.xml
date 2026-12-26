@@ -472,9 +472,9 @@
     <string name="message_calendar_failed">Не удалось записать в календарь</string>
     <string name="message_calendar_denied">Нет доступа к календарю</string>
 
-    <!-- Импорт из текста -->
-    <string name="settings_import_text">Импорт расписания из текста</string>
-    <string name="import_title">Импорт из текста</string>
+    <!-- Импорт из текста и QR-кода -->
+    <string name="settings_import_text">Импорт из текста и QR-кода</string>
+    <string name="import_title">Импорт из текста и QR</string>
     <string name="import_hint">Вставьте строки вида «1. Математика 8:00–8:45». День можно задать заголовком: «Понедельник». Строки без заголовка попадут в выбранный день.</string>
     <string name="import_copy_prompt">Скопировать промт для чат-бота</string>
     <string name="import_prompt_copied">Промт для чат-бота скопирован</string>
