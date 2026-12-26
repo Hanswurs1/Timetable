@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import ru.school.timetable.TimetableApp
 import ru.school.timetable.core.AppLog
 import ru.school.timetable.notifications.NotificationContract
+import ru.school.timetable.widget.TimetableWidgetUpdater
 import java.time.LocalDate
 
 /**
@@ -63,12 +64,14 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     immediateIfActive = true,
                 )
                 // Действие пользователя: сервис обновляется сразу внутри окна
-                // или гасится, если правка закрыла текущее окно.
+                // или гасится, если правка закрыла текущее окно. Виджет
+                // обновляем независимо от того, запущен ли foreground-сервис.
                 app.container.serviceSupervisor.reconcile(
                     now = now,
                     zone = timeProvider.zone(),
                     forceStart = true,
                 )
+                TimetableWidgetUpdater.updateAll(app)
             } catch (error: Throwable) {
                 // Действие из уведомления best-effort: не роняем процесс, но
                 // оставляем след в logcat для диагностики.
