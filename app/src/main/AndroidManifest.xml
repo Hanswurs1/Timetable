@@ -64,6 +64,10 @@
                 android:resource="@xml/timetable_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".widget.WidgetMidnightReceiver"
+            android:exported="false" />
+
         <!--
           FGS типа specialUse, а не dataSync: dataSync на Android 15+ имеет
           шестичасовой лимит и не подходит для живого уведомления в течение учебного

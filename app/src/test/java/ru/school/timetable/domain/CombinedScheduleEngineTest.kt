@@ -143,4 +143,17 @@ class CombinedScheduleEngineTest {
             engine.nextNotificationBoundary(at(10, 30), zone, 15),
         )
     }
+
+    @Test
+    fun `next school lesson picks earliest first lesson across profiles`() {
+        val primary = timetable("main", listOf(lesson("school", 9, 0, 10, 0)))
+        val parallel = timetable("music", listOf(lesson("violin", 8, 0, 8, 45)))
+        val engine = CombinedScheduleEngine(primary, listOf(parallel))
+
+        val next = engine.nextSchoolLesson(at(12, 0), zone)
+
+        assertEquals(monday.plusDays(1), next?.date)
+        assertEquals("violin", next?.lesson?.id)
+        assertEquals(at(8, 0, monday.plusDays(1)), next?.start)
+    }
 }

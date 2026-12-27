@@ -1,6 +1,7 @@
 package ru.school.timetable.widget
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -11,6 +12,7 @@ import ru.school.timetable.domain.model.DayState
 import ru.school.timetable.domain.model.Lesson
 import ru.school.timetable.domain.model.OffReason
 import ru.school.timetable.domain.model.Phase
+import ru.school.timetable.domain.model.UpcomingLesson
 import ru.school.timetable.presentation.DisplayText
 import java.time.Instant
 import java.time.LocalDate
@@ -22,6 +24,7 @@ class TimetableWidgetPresentationTest {
     private val zone: ZoneId = ZoneOffset.UTC
     private val monday: LocalDate = LocalDate.of(2026, 12, 21)
     private val tuesday: LocalDate = monday.plusDays(1)
+    private val wednesday: LocalDate = monday.plusDays(2)
     private val now: Instant = Instant.parse("2026-12-21T08:15:00Z")
     private val lessonEnd: Instant = Instant.parse("2026-12-21T08:45:00Z")
 
@@ -52,6 +55,7 @@ class TimetableWidgetPresentationTest {
             Phase.AFTER_SCHOOL, Phase.DAY_OFF, Phase.HOLIDAY -> tuesday
             else -> monday
         },
+        nextSchoolStart: Instant? = null,
         offReason: OffReason? = when (phase) {
             Phase.DAY_OFF -> OffReason.WEEKEND
             Phase.HOLIDAY -> OffReason.HOLIDAY
@@ -87,6 +91,7 @@ class TimetableWidgetPresentationTest {
         totalLessons = lessons.size,
         nextLesson = nextLesson,
         nextLessonDate = nextDate,
+        nextSchoolStart = nextSchoolStart,
         holidayTitle = holidayTitle,
     )
 
@@ -124,6 +129,8 @@ class TimetableWidgetPresentationTest {
             model.detail,
             "detail",
         )
+        assertNull(model.upcoming)
+        assertFalse(model.upcomingEmpty)
     }
 
     @Test
@@ -158,6 +165,7 @@ class TimetableWidgetPresentationTest {
             model.detail,
             "detail",
         )
+        assertNull(model.upcoming)
     }
 
     @Test
@@ -177,6 +185,7 @@ class TimetableWidgetPresentationTest {
         assertRes(R.string.phase_break, listOf(15), model.status, "status")
         assertRes(R.string.widget_time_until, listOf("09:00"), model.time, "time")
         assertEquals(nextLessonWithRoom(), model.detail)
+        assertNull(model.upcoming)
     }
 
     @Test
@@ -201,53 +210,119 @@ class TimetableWidgetPresentationTest {
             model.detail,
             "detail",
         )
+        assertNull(model.upcoming)
     }
 
     @Test
-    fun `after school hides time and shows next school day lesson`() {
+    fun `after school shows tomorrow label first lesson and countdown target`() {
+        val start = Instant.parse("2026-12-22T09:00:00Z")
         val model = buildTimetableWidgetPresentation(
             state = state(Phase.AFTER_SCHOOL, nextLesson = algebra, nextDate = tuesday),
             now = now,
             timerPreviewMinutes = 60,
+            upcomingLesson = UpcomingLesson(tuesday, algebra, start),
         )
 
-        assertRes(R.string.phase_after_school, actual = model.status, message = "status")
+        assertRes(R.string.widget_upcoming_tomorrow, actual = model.status, message = "status")
         assertNull(model.time)
-        assertEquals(nextLessonWithRoom(), model.detail)
+        assertNull(model.detail)
+        assertFalse(model.upcomingEmpty)
+        val upcoming = model.upcoming
+        assertNotNull(upcoming)
+        assertEquals(DisplayText.Raw("Алгебра"), upcoming?.lessonTitle)
+        assertRes(R.string.widget_upcoming_caption, actual = upcoming?.caption, message = "caption")
+        assertEquals(start, upcoming?.target)
     }
 
     @Test
-    fun `day off and holiday hide time and fall back when no future lesson exists`() {
-        val weekend = buildTimetableWidgetPresentation(
-            state = state(Phase.DAY_OFF, nextLesson = null, nextDate = null),
+    fun `day after tomorrow falls back to state lesson and uses plain title when blank`() {
+        val start = Instant.parse("2026-12-23T08:00:00Z")
+        val untitled = physics.copy(title = "")
+        val model = buildTimetableWidgetPresentation(
+            state = state(
+                Phase.DAY_OFF,
+                nextLesson = untitled,
+                nextDate = wednesday,
+                nextSchoolStart = start,
+            ),
             now = now,
             timerPreviewMinutes = 60,
         )
-        assertRes(R.string.phase_weekend, actual = weekend.status, message = "weekend status")
-        assertNull(weekend.time)
-        assertRes(R.string.notif_text_no_next_school, actual = weekend.detail, message = "weekend detail")
 
-        val holiday = buildTimetableWidgetPresentation(
+        assertRes(
+            R.string.widget_upcoming_day_after_tomorrow,
+            actual = model.status,
+            message = "status",
+        )
+        assertNull(model.time)
+        assertNull(model.detail)
+        val upcoming = model.upcoming
+        assertNotNull(upcoming)
+        assertRes(R.string.lesson_plain, listOf(1), upcoming?.lessonTitle, "lesson")
+        assertEquals(start, upcoming?.target)
+    }
+
+    @Test
+    fun `upcoming beyond day after tomorrow uses dd dot MM date without year`() {
+        val lateNow = Instant.parse("2026-12-31T20:00:00Z")
+        val holiday = LocalDate.of(2027, 1, 9)
+        val start = Instant.parse("2027-01-09T08:00:00Z")
+        val model = buildTimetableWidgetPresentation(
+            state = state(Phase.HOLIDAY, nextLesson = physics, nextDate = holiday),
+            now = lateNow,
+            timerPreviewMinutes = 60,
+            upcomingLesson = UpcomingLesson(holiday, physics, start),
+        )
+
+        assertRes(
+            R.string.widget_upcoming_date,
+            listOf("09.01"),
+            model.status,
+            "status",
+        )
+        assertNull(model.time)
+        assertNull(model.detail)
+        val upcoming = model.upcoming
+        assertNotNull(upcoming)
+        assertEquals(DisplayText.Raw("Физика"), upcoming?.lessonTitle)
+        assertEquals(start, upcoming?.target)
+    }
+
+    @Test
+    fun `no future lesson hides timer and shows empty upcoming message`() {
+        val model = buildTimetableWidgetPresentation(
             state = state(Phase.HOLIDAY, nextLesson = null, nextDate = null),
             now = now,
             timerPreviewMinutes = 60,
         )
-        assertRes(
-            R.string.phase_holiday_named,
-            listOf("Зимние каникулы"),
-            holiday.status,
-            "holiday status",
+
+        assertRes(R.string.widget_upcoming_none, actual = model.status, message = "status")
+        assertNull(model.time)
+        assertNull(model.detail)
+        assertNull(model.upcoming)
+        assertTrue(model.upcomingEmpty)
+    }
+
+    @Test
+    fun `long lesson title is passed through untruncated for single line ellipsis in UI`() {
+        val longTitle = "Дополнительные занятия по экспериментальной физике"
+        val lesson = physics.copy(title = longTitle)
+        val start = Instant.parse("2026-12-22T08:00:00Z")
+        val model = buildTimetableWidgetPresentation(
+            state = state(Phase.AFTER_SCHOOL, nextLesson = lesson, nextDate = tuesday),
+            now = now,
+            timerPreviewMinutes = 60,
+            upcomingLesson = UpcomingLesson(tuesday, lesson, start),
         )
-        assertNull(holiday.time)
-        assertNotNull(holiday.detail)
-        assertRes(R.string.notif_text_no_next_school, actual = holiday.detail, message = "holiday detail")
+
+        assertEquals(DisplayText.Raw(longTitle), model.upcoming?.lessonTitle)
     }
 
     @Test
     fun `next lesson without room omits room suffix and blank subject uses plain number`() {
         val noRoom = algebra.copy(room = "")
         val model = buildTimetableWidgetPresentation(
-            state = state(Phase.AFTER_SCHOOL, nextLesson = noRoom),
+            state = state(Phase.BEFORE_SCHOOL, nextLesson = noRoom),
             now = now,
             timerPreviewMinutes = 60,
         )

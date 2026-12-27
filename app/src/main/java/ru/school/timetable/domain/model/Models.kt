@@ -223,6 +223,13 @@ data class DayState(
     val weekParity: WeekParity = WeekParity.EVERY,
 )
 
+/** Первый урок ближайшего будущего учебного дня (виджет, уведомления). */
+data class UpcomingLesson(
+    val date: LocalDate,
+    val lesson: Lesson,
+    val start: Instant,
+)
+
 /** Событие смены сегмента. Нужно чистому ядру и unit-тестам. */
 data class Transition(
     val at: Instant,

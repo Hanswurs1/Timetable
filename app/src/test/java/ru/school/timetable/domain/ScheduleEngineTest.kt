@@ -23,6 +23,7 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 
@@ -441,5 +442,50 @@ class ScheduleEngineTest {
         assertEquals(listOf(firstLesson), firstShiftEngine.effectiveDay(monday).lessons)
         assertEquals(listOf(secondShift), secondShiftEngine.effectiveDay(monday).lessons)
         assertFalse(firstShiftEngine.effectiveDay(monday).lessons.contains(secondShift))
+    }
+
+    @Test
+    fun `next school lesson skips holidays empty days and weekends`() {
+        val tuesday = monday.plusDays(1)
+        val wednesday = monday.plusDays(2)
+        val thursday = monday.plusDays(3)
+        val friday = monday.plusDays(4)
+        val holiday = HolidayRange("h1", "Каникулы", wednesday, thursday)
+        val emptyFriday = DateOverride(
+            date = friday,
+            kind = DateOverrideKind.CANCEL_LESSONS,
+            canceledLessonIds = setOf(firstLesson.id, secondLesson.id),
+        )
+        val engine = ScheduleEngine(
+            timetable(
+                holidays = listOf(holiday),
+                overrides = mapOf(friday to emptyFriday),
+            ),
+        )
+
+        val next = engine.nextSchoolLesson(at(10, 0, tuesday), zone)
+
+        assertEquals(monday.plusDays(7), next?.date)
+        assertEquals(firstLesson, next?.lesson)
+        assertEquals(at(8, 0, monday.plusDays(7)), next?.start)
+    }
+
+    @Test
+    fun `next school lesson uses supplied zone and is null without school days`() {
+        val empty = ScheduleEngine(timetable(lessons = emptyList()))
+        assertNull(empty.nextSchoolLesson(at(10, 0), zone))
+
+        val moscow = ZoneId.of("Europe/Moscow")
+        val engine = ScheduleEngine(timetable())
+        val mondayLateUtc = LocalDateTime.of(monday, LocalTime.of(22, 30))
+            .toInstant(ZoneOffset.UTC)
+        val expectedStart = LocalDateTime.of(monday.plusDays(1), LocalTime.of(8, 0))
+            .atZone(moscow)
+            .toInstant()
+        val next = engine.nextSchoolLesson(mondayLateUtc, moscow)
+
+        assertEquals(monday.plusDays(1), next?.date)
+        assertEquals(firstLesson, next?.lesson)
+        assertEquals(expectedStart, next?.start)
     }
 }

@@ -4,6 +4,7 @@ import ru.school.timetable.domain.model.ActiveWindow
 import ru.school.timetable.domain.model.DayState
 import ru.school.timetable.domain.model.Phase
 import ru.school.timetable.domain.model.Timetable
+import ru.school.timetable.domain.model.UpcomingLesson
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -96,6 +97,10 @@ class CombinedScheduleEngine(
         }
         return null
     }
+
+    fun nextSchoolLesson(after: Instant, zone: ZoneId): UpcomingLesson? =
+        engines.mapNotNull { engine -> engine.nextSchoolLesson(after, zone) }
+            .minByOrNull { lesson -> lesson.start }
 
     fun nextNotificationBoundary(
         after: Instant,

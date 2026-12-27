@@ -14,6 +14,7 @@ import ru.school.timetable.domain.model.SignalOccurrence
 import ru.school.timetable.domain.model.SignalRule
 import ru.school.timetable.domain.model.Timetable
 import ru.school.timetable.domain.model.Transition
+import ru.school.timetable.domain.model.UpcomingLesson
 import ru.school.timetable.domain.model.WeekParity
 import java.time.DayOfWeek
 import java.time.Instant
@@ -195,7 +196,7 @@ class ScheduleEngine(private val timetable: Timetable) {
             if (instant.isBefore(end)) {
                 val nextSameDay = lessons.getOrNull(index + 1)
                 val nextInfo = if (nextSameDay != null) {
-                    NextLesson(date, nextSameDay, instantAt(date, nextSameDay.startMinute, zone))
+                    UpcomingLesson(date, nextSameDay, instantAt(date, nextSameDay.startMinute, zone))
                 } else {
                     nextSchoolInfo(date, zone)
                 }
@@ -298,6 +299,13 @@ class ScheduleEngine(private val timetable: Timetable) {
     }
 
     fun nextSchoolStart(after: Instant, zone: ZoneId): Instant? = nextSchoolInfo(after, zone)?.start
+
+    /**
+     * Первый урок ближайшего учебного дня, начинающийся после [after]
+     * (если сегодня учебный день и первый урок ещё впереди — сегодняшний).
+     */
+    fun nextSchoolLesson(after: Instant, zone: ZoneId): UpcomingLesson? =
+        nextSchoolInfo(after, zone)
 
     /**
      * Ближайшее активное окно. paddingMinutes сдвигает только начало окна
@@ -431,12 +439,6 @@ class ScheduleEngine(private val timetable: Timetable) {
         )
     }
 
-    private data class NextLesson(
-        val date: LocalDate,
-        val lesson: Lesson,
-        val start: Instant,
-    )
-
     private data class NextSchoolKey(
         val afterDate: LocalDate,
         val zone: ZoneId,
@@ -449,29 +451,29 @@ class ScheduleEngine(private val timetable: Timetable) {
      * engine: Timetable иммутабельна, а ключ включает зону. Размер ограничен,
      * чтобы долгоживущий engine не накапливал память.
      */
-    private val nextSchoolCache = object : LinkedHashMap<NextSchoolKey, NextLesson?>(
+    private val nextSchoolCache = object : LinkedHashMap<NextSchoolKey, UpcomingLesson?>(
         CACHE_INITIAL_CAPACITY,
         0.75f,
         true,
     ) {
         override fun removeEldestEntry(
-            eldest: MutableMap.MutableEntry<NextSchoolKey, NextLesson?>?,
+            eldest: MutableMap.MutableEntry<NextSchoolKey, UpcomingLesson?>?,
         ): Boolean = size > CACHE_MAX_ENTRIES
     }
     private val nextSchoolCacheLock = Any()
 
-    private fun nextSchoolInfo(after: Instant, zone: ZoneId): NextLesson? {
+    private fun nextSchoolInfo(after: Instant, zone: ZoneId): UpcomingLesson? {
         val date = after.atZone(zone).toLocalDate()
         val today = effectiveDay(date)
         if (today.isSchoolDay) {
             val lesson = today.lessons.first()
             val start = instantAt(date, lesson.startMinute, zone)
-            if (start.isAfter(after)) return NextLesson(date, lesson, start)
+            if (start.isAfter(after)) return UpcomingLesson(date, lesson, start)
         }
         return nextSchoolInfo(date, zone)
     }
 
-    private fun nextSchoolInfo(afterDate: LocalDate, zone: ZoneId): NextLesson? {
+    private fun nextSchoolInfo(afterDate: LocalDate, zone: ZoneId): UpcomingLesson? {
         val key = NextSchoolKey(afterDate, zone)
         synchronized(nextSchoolCacheLock) {
             if (nextSchoolCache.containsKey(key)) {
@@ -485,13 +487,13 @@ class ScheduleEngine(private val timetable: Timetable) {
         return computed
     }
 
-    private fun computeNextSchoolInfo(afterDate: LocalDate, zone: ZoneId): NextLesson? {
+    private fun computeNextSchoolInfo(afterDate: LocalDate, zone: ZoneId): UpcomingLesson? {
         var date = afterDate.plusDays(1)
         repeat(400) {
             val day = effectiveDay(date)
             if (day.isSchoolDay) {
                 val lesson = day.lessons.first()
-                return NextLesson(
+                return UpcomingLesson(
                     date = date,
                     lesson = lesson,
                     start = instantAt(date, lesson.startMinute, zone),
