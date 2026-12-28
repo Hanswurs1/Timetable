@@ -223,12 +223,11 @@
     <string name="settings_alternating_weeks_desc">Уроки с меткой A или B будут показываться только в соответствующую неделю.</string>
     <string name="settings_window_padding">Окно включения: %1$d мин · с запасом %2$d мин</string>
     <string name="settings_window_padding_desc">Сервис включается заранее, чтобы звонок-предупреждение успел сработать. Итоговый запас учитывает максимальный оффсет сигнала.</string>
-    <string name="settings_timer_preview">Показывать отсчёт заранее</string>
-    <string name="settings_timer_preview_desc">Крупный таймер до первого урока появляется только за выбранное время до начала. «Всегда» показывает отсчёт постоянно.</string>
+    <string name="settings_timer_preview">Таймер перед первым уроком</string>
+    <string name="settings_timer_preview_desc">Крупный отсчёт до первого урока появляется только за выбранное время до начала. Во время урока и на перемене таймер показывается всегда.</string>
+    <string name="timer_preview_10">10 мин</string>
     <string name="timer_preview_30">30 мин</string>
-    <string name="timer_preview_60">1 ч</string>
-    <string name="timer_preview_120">2 ч</string>
-    <string name="timer_preview_always">Всегда</string>
+    <string name="timer_preview_60">1 час</string>
     <string name="settings_signals">Звуковые предупреждения</string>
     <string name="settings_signal_mode">Режим</string>
     <string name="signal_mode_full">Звук и вибрация</string>
@@ -574,8 +573,7 @@
 
     <!-- Виджет на рабочий стол -->
     <string name="widget_label">Timetable</string>
-    <string name="widget_description">Текущий урок, перемена и обратный отсчёт до первого урока следующего учебного дня</string>
-    <string name="widget_time_until">до %1$s</string>
+    <string name="widget_description">Урок, перемена и живой таймер до конца урока или начала следующего; первый урок ближайшего учебного дня</string>
     <string name="widget_time_starts">начало в %1$s</string>
     <string name="widget_next_lesson">Далее: %1$s</string>
     <string name="widget_next_lesson_room">Далее: %1$s · %2$s</string>
@@ -585,6 +583,7 @@
     <string name="widget_upcoming_day_after_tomorrow">Послезавтра:</string>
     <string name="widget_upcoming_date">%1$s:</string>
     <string name="widget_upcoming_caption">до начала урока</string>
+    <string name="widget_timer_until_end">до конца урока</string>
     <string name="widget_upcoming_none">Нет предстоящих уроков</string>
 
 </resources>

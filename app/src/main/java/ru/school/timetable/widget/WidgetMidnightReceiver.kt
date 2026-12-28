@@ -11,9 +11,9 @@ import kotlinx.coroutines.launch
 import ru.school.timetable.core.AppLog
 
 /**
- * Полуночный пересчёт виджета: только обновляет виджет (и переносит следующий
- * полуночный alarm), не запускает foreground-сервис и не трогает остальные
- * будильники расписания.
+ * Срабатывание единственного alarm виджета (полночь или открытие окна таймера
+ * перед первым уроком): только обновляет виджет и переносит следующий alarm,
+ * не запускает foreground-сервис и не трогает остальные будильники расписания.
  */
 class WidgetMidnightReceiver : BroadcastReceiver() {
 
@@ -26,7 +26,7 @@ class WidgetMidnightReceiver : BroadcastReceiver() {
             try {
                 TimetableWidgetUpdater.updateAll(appContext)
             } catch (error: Throwable) {
-                AppLog.w(TAG, "Widget midnight update failed", error)
+                AppLog.w(TAG, "Widget refresh update failed", error)
             } finally {
                 pendingResult.finish()
                 scope.cancel()

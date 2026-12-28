@@ -86,8 +86,7 @@ import kotlin.math.roundToInt
 
 private val offsetChoices = listOf(1, 2, 3, 5, 10)
 
-/** 0 — sentinel «Всегда» в AppSettings.timerPreviewMinutes. */
-private val timerPreviewChoices = listOf(30, 60, 120, 0)
+private val timerPreviewChoices = listOf(10, 30, 60)
 private val profileColors = listOf(
     0xFF2E5BFF.toInt(),
     0xFF00796B.toInt(),
@@ -331,10 +330,9 @@ fun SettingsScreen(
                         label = {
                             Text(
                                 when (minutes) {
+                                    10 -> stringResource(R.string.timer_preview_10)
                                     30 -> stringResource(R.string.timer_preview_30)
-                                    60 -> stringResource(R.string.timer_preview_60)
-                                    120 -> stringResource(R.string.timer_preview_120)
-                                    else -> stringResource(R.string.timer_preview_always)
+                                    else -> stringResource(R.string.timer_preview_60)
                                 },
                             )
                         },

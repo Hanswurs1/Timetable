@@ -38,9 +38,9 @@ data class AppSettings(
     val parallelHomeworkRemindersEnabled: Boolean = true,
     /**
      * За сколько минут до первого урока показывать крупный отсчёт.
-     * 0 — показывать всегда (sentinel, чтобы не добавлять отдельный флаг).
+     * Допустимые значения: 10, 30 или 60 минут (по умолчанию 30).
      */
-    val timerPreviewMinutes: Int = 60,
+    val timerPreviewMinutes: Int = 30,
     /**
      * Профили, которые дополнительно показываются на главном экране вместе с
      * активным. Пустое множество — обычный режим с одним расписанием.
@@ -80,10 +80,15 @@ data class AppSettings(
         get() = signalMode == SignalMode.SILENT ||
             (signalMode == SignalMode.VIBRATION_ONLY && !vibrationEnabled)
 
-    /** 0 — отсчёт показывается всегда, без порога. */
-    val timerPreviewAlways: Boolean
-        get() = timerPreviewMinutes <= 0
+}
 
-    val timerPreviewThresholdMinutes: Int
-        get() = timerPreviewMinutes.coerceAtLeast(0)
+/**
+ * Приводит значение порога таймера к одному из вариантов 10/30/60 минут.
+ * Старые сохранённые значения (0/отрицательные, 120 и т. п.) нормализуются.
+ */
+fun normalizeTimerPreviewMinutes(minutes: Int): Int = when {
+    minutes <= 0 -> 30
+    minutes <= 10 -> 10
+    minutes <= 30 -> 30
+    else -> 60
 }

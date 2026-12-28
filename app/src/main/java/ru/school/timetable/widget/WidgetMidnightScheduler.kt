@@ -9,17 +9,21 @@ import android.content.Intent
 import android.os.Build
 import ru.school.timetable.core.AppLog
 import ru.school.timetable.core.SystemTimeProvider
+import ru.school.timetable.data.prefs.normalizeTimerPreviewMinutes
 import java.time.Instant
 import java.time.ZoneId
 
 /**
- * Один будильник на ближайшую локальную полночь для пересчёта метки
- * ближайшего учебного дня. В полночь виджет либо переходит в обычный режим
- * «сегодня» (если новый день учебный), либо меняет «Завтра/Послезавтра/дату».
+ * Один будильник на ближайший момент, когда виджет должен пересчитаться без
+ * участия пользователя:
+ * - локальная полночь — меняет метку «Завтра/Послезавтра/дата» или переводит
+ *   будущий учебный день в сегодняшний;
+ * - открытие окна таймера перед первым уроком (начало первого урока дня минус
+ *   порог 10/30/60 минут) — включает крупный отсчёт после полуночи.
  *
  * Будит только лёгкий broadcast-receiver, который просит
  * [TimetableWidgetUpdater.updateAll]; foreground-сервис и wake lock не
- * запускаются. Начало урока и границы сегментов по-прежнему обрабатывает
+ * запускаются. Начало и конец уроков/перемен по-прежнему обрабатывает
  * существующий boundary-alarm из [ru.school.timetable.alarm.AlarmScheduler].
  */
 object WidgetMidnightScheduler {
@@ -27,11 +31,14 @@ object WidgetMidnightScheduler {
 
     private const val REQUEST_CODE = 3201
     private const val TAG = "WidgetMidnightScheduler"
+    private const val DEFAULT_THRESHOLD_MINUTES = 30
 
     fun schedule(
         context: Context,
         now: Instant = SystemTimeProvider.now(),
         zone: ZoneId = SystemTimeProvider.zone(),
+        firstLessonStart: Instant? = null,
+        timerPreviewMinutes: Int = DEFAULT_THRESHOLD_MINUTES,
     ) {
         val appContext = context.applicationContext ?: context
         runCatching {
@@ -41,7 +48,12 @@ object WidgetMidnightScheduler {
                 alarmManager.cancel(pendingIntent)
                 return
             }
-            val triggerAt = nextLocalMidnight(now, zone).toEpochMilli()
+            val triggerAt = nextWidgetRefreshAt(
+                now = now,
+                zone = zone,
+                firstLessonStart = firstLessonStart,
+                timerPreviewMinutes = timerPreviewMinutes,
+            ).toEpochMilli()
             if (canScheduleExact(alarmManager)) {
                 runCatching {
                     alarmManager.setExactAndAllowWhileIdle(
@@ -50,7 +62,7 @@ object WidgetMidnightScheduler {
                         pendingIntent,
                     )
                 }.onFailure { error ->
-                    AppLog.w(TAG, "Exact midnight alarm failed, using inexact", error)
+                    AppLog.w(TAG, "Exact widget alarm failed, using inexact", error)
                     alarmManager.setAndAllowWhileIdle(
                         AlarmManager.RTC_WAKEUP,
                         triggerAt,
@@ -65,7 +77,7 @@ object WidgetMidnightScheduler {
                 )
             }
         }.onFailure { error ->
-            AppLog.w(TAG, "Widget midnight alarm schedule failed", error)
+            AppLog.w(TAG, "Widget refresh alarm schedule failed", error)
         }
     }
 
@@ -76,7 +88,21 @@ object WidgetMidnightScheduler {
             val pendingIntent = pendingIntent(appContext, PendingIntent.FLAG_NO_CREATE) ?: return
             alarmManager.cancel(pendingIntent)
         }.onFailure { error ->
-            AppLog.w(TAG, "Widget midnight alarm cancel failed", error)
+            AppLog.w(TAG, "Widget refresh alarm cancel failed", error)
+        }
+    }
+
+    /**
+     * Снимает alarm только если на рабочем столе не осталось ни одного виджета.
+     * При удалении одного из нескольких виджетов уже поставленный alarm
+     * остаётся актуальным и перезаписывается только следующим обновлением.
+     */
+    fun cancelIfUnused(context: Context) {
+        val appContext = context.applicationContext ?: context
+        runCatching {
+            if (!hasWidgets(appContext)) cancel(appContext)
+        }.onFailure { error ->
+            AppLog.w(TAG, "Widget refresh alarm cleanup failed", error)
         }
     }
 
@@ -113,3 +139,34 @@ internal fun nextLocalMidnight(now: Instant, zone: ZoneId): Instant =
         .plusDays(1)
         .atStartOfDay(zone)
         .toInstant()
+
+/**
+ * Ближайший момент вне границ урока/перемены, когда виджету нужно
+ * перерисоваться: открытие окна таймера перед первым уроком или ближайшая
+ * полночь — что раньше.
+ *
+ * Окно, попавшее на предыдущий календарный день (первый урок сразу после
+ * полуночи), переносится на полночь: метка «Завтра» и отсутствие таймера
+ * действуют до смены календарного дня, а после полуночи день становится
+ * сегодняшним и отсчёт включается. Без ближайшего урока остаётся только
+ * полночь.
+ */
+internal fun nextWidgetRefreshAt(
+    now: Instant,
+    zone: ZoneId,
+    firstLessonStart: Instant?,
+    timerPreviewMinutes: Int,
+): Instant {
+    val midnight = nextLocalMidnight(now, zone)
+    if (firstLessonStart == null) return midnight
+    val lessonDayStart = firstLessonStart.atZone(zone)
+        .toLocalDate()
+        .atStartOfDay(zone)
+        .toInstant()
+    val threshold = normalizeTimerPreviewMinutes(timerPreviewMinutes)
+    val windowOpensAt = firstLessonStart.minusSeconds(threshold * 60L)
+    val windowIsUsable = !windowOpensAt.isBefore(lessonDayStart) &&
+        windowOpensAt.isAfter(now) &&
+        windowOpensAt.isBefore(midnight)
+    return if (windowIsUsable) windowOpensAt else midnight
+}

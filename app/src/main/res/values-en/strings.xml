@@ -214,12 +214,11 @@
     <string name="settings_alternating_weeks_desc">Lessons marked A or B are shown only during the matching week.</string>
     <string name="settings_window_padding">Service window: %1$d min · margin %2$d min</string>
     <string name="settings_window_padding_desc">The service starts early so warning sounds can fire. The final margin includes the largest signal offset.</string>
-    <string name="settings_timer_preview">Show the countdown in advance</string>
-    <string name="settings_timer_preview_desc">The large countdown to the first lesson appears only within the selected time before it starts. “Always” keeps it visible all the time.</string>
+    <string name="settings_timer_preview">Timer before the first lesson</string>
+    <string name="settings_timer_preview_desc">The large countdown to the first lesson appears only within the selected time before it starts. During a lesson or break the timer is always shown.</string>
+    <string name="timer_preview_10">10 min</string>
     <string name="timer_preview_30">30 min</string>
-    <string name="timer_preview_60">1 h</string>
-    <string name="timer_preview_120">2 h</string>
-    <string name="timer_preview_always">Always</string>
+    <string name="timer_preview_60">1 hour</string>
     <string name="settings_signals">Sound warnings</string>
     <string name="settings_signal_mode">Mode</string>
     <string name="signal_mode_full">Sound and vibration</string>
@@ -561,8 +560,7 @@
 
     <!-- Home screen widget -->
     <string name="widget_label">Timetable</string>
-    <string name="widget_description">Current lesson, break and countdown to the first lesson of the next school day</string>
-    <string name="widget_time_until">until %1$s</string>
+    <string name="widget_description">Lesson, break and a live timer to the end of the lesson or the next start; the first lesson of the next school day</string>
     <string name="widget_time_starts">starts at %1$s</string>
     <string name="widget_next_lesson">Next: %1$s</string>
     <string name="widget_next_lesson_room">Next: %1$s · %2$s</string>
@@ -571,7 +569,8 @@
     <string name="widget_upcoming_tomorrow">Tomorrow:</string>
     <string name="widget_upcoming_day_after_tomorrow">Day after tomorrow:</string>
     <string name="widget_upcoming_date">%1$s:</string>
-    <string name="widget_upcoming_caption">until start</string>
+    <string name="widget_upcoming_caption">until the lesson starts</string>
+    <string name="widget_timer_until_end">until the lesson ends</string>
     <string name="widget_upcoming_none">No upcoming lessons</string>
 
 </resources>

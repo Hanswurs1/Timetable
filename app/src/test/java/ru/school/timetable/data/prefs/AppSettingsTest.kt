@@ -61,13 +61,17 @@ class AppSettingsTest {
     }
 
     @Test
-    fun `timer preview defaults to one hour and treats zero as always`() {
-        val settings = AppSettings()
-        assertEquals(60, settings.timerPreviewMinutes)
-        assertFalse(settings.timerPreviewAlways)
-        assertEquals(60, settings.timerPreviewThresholdMinutes)
-        assertTrue(settings.copy(timerPreviewMinutes = 0).timerPreviewAlways)
-        assertEquals(0, AppSettings(timerPreviewMinutes = 0).timerPreviewThresholdMinutes)
+    fun `timer preview defaults to thirty minutes and normalizes legacy values`() {
+        assertEquals(30, AppSettings().timerPreviewMinutes)
+        assertEquals(30, normalizeTimerPreviewMinutes(-5))
+        assertEquals(30, normalizeTimerPreviewMinutes(0))
+        assertEquals(10, normalizeTimerPreviewMinutes(1))
+        assertEquals(10, normalizeTimerPreviewMinutes(10))
+        assertEquals(30, normalizeTimerPreviewMinutes(11))
+        assertEquals(30, normalizeTimerPreviewMinutes(30))
+        assertEquals(60, normalizeTimerPreviewMinutes(31))
+        assertEquals(60, normalizeTimerPreviewMinutes(60))
+        assertEquals(60, normalizeTimerPreviewMinutes(120))
     }
 
     @Test

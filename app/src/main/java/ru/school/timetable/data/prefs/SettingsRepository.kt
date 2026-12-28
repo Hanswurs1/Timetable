@@ -112,9 +112,9 @@ class SettingsRepository(private val context: Context) {
     suspend fun setParallelHomeworkRemindersEnabled(value: Boolean) =
         edit(Keys.parallelHomeworkReminders, value)
 
-    /** 0 — показывать отсчёт всегда; остальные значения задают порог в минутах. */
+    /** Порог таймера перед первым уроком: 10, 30 или 60 минут. */
     suspend fun setTimerPreviewMinutes(value: Int) =
-        edit(Keys.timerPreview, value.coerceIn(0, 180))
+        edit(Keys.timerPreview, normalizeTimerPreviewMinutes(value))
 
     /** Профили, показываемые вместе с активным на главном экране. */
     suspend fun setParallelProfileIds(values: Set<String>) {
@@ -180,8 +180,9 @@ class SettingsRepository(private val context: Context) {
             homeworkReminderMinutes = (prefs[Keys.homeworkReminderMinute] ?: 18 * 60)
                 .coerceIn(0, 23 * 60 + 59),
             parallelHomeworkRemindersEnabled = prefs[Keys.parallelHomeworkReminders] ?: true,
-            timerPreviewMinutes = (prefs[Keys.timerPreview] ?: 60)
-                .let { if (it < 0) 60 else it.coerceAtMost(180) },
+            timerPreviewMinutes = normalizeTimerPreviewMinutes(
+                prefs[Keys.timerPreview] ?: 30,
+            ),
             parallelProfileIds = (prefs[Keys.parallelProfiles] ?: "")
                 .split(',')
                 .map(String::trim)
