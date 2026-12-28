@@ -14,6 +14,21 @@ import java.util.UUID
 const val IMPORT_TO_DATE_NOTE = "Импорт"
 
 /**
+ * Предлагаемая дата для дня недели из текста: ближайший наступающий день
+ * с этим днём недели, считая от [today]. Сегодняшний день недели даёт offset 0.
+ * Явная дата из текста имеет приоритет над днём недели.
+ */
+fun resolveDate(
+    weekday: DayOfWeek,
+    today: LocalDate,
+    explicitDate: LocalDate? = null,
+): LocalDate {
+    if (explicitDate != null) return explicitDate
+    val offset = (weekday.value - today.dayOfWeek.value + 7) % 7
+    return today.plusDays(offset.toLong())
+}
+
+/**
  * Чистая логика импорта текста на конкретную дату: собирает DateOverride
  * (CUSTOM_DAY), не трогая неделю и звонки. Источник уроков — день недели
  * этой даты; если такого дня в тексте нет — первый непустой список.

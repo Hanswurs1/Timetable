@@ -397,6 +397,31 @@ class MainViewModel(
         }
     }
 
+    /**
+     * Импорт текста на зафиксированные даты из превью: для каждой даты
+     * создаётся разовая замена дня, неделя не меняется.
+     */
+    fun importTextScheduleForDates(
+        lessonsByDate: Map<LocalDate, List<ImportLesson>>,
+        onResult: (Int) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val result = mutateSchedule("import lessons for dates") {
+                var total = 0
+                lessonsByDate.forEach { (date, lessons) ->
+                    if (lessons.isNotEmpty()) {
+                        total += timetableRepository.importLessonsForDate(
+                            date,
+                            mapOf(date.dayOfWeek to lessons),
+                        )
+                    }
+                }
+                total
+            }
+            onResult(result.getOrDefault(0))
+        }
+    }
+
     /** Сохраняет снимок текущей недели активного профиля как шаблон. */
     fun saveWeekTemplate(name: String, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {

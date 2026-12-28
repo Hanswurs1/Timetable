@@ -70,6 +70,9 @@ import java.time.format.FormatStyle
 /** Куда применять импортированные уроки: в неделю или на одну дату. */
 private enum class ImportTarget { WEEK, DATE }
 
+/** Ключ группы строк без заголовка дня: ручная дата сохраняется при смене дня по умолчанию. */
+private const val DEFAULT_DAY_GROUP_KEY = "DEFAULT"
+
 /** Файл docs/CHATBOT_PROMPT.md, упакованный в assets через sourceSets main. */
 private const val CHATBOT_PROMPT_ASSET = "CHATBOT_PROMPT.md"
 
@@ -84,17 +87,28 @@ fun ImportScreen(
     val defaultDay = remember(defaultDayName) {
         runCatching { DayOfWeek.valueOf(defaultDayName) }.getOrDefault(DayOfWeek.MONDAY)
     }
-    val parsed = remember(text, defaultDay) { parser.parse(text, defaultDay) }
+    val today = viewModel.timeProvider.today()
+    val parsed = remember(text, defaultDay, today) { parser.parse(text, defaultDay, today) }
     var targetName by rememberSaveable { mutableStateOf(ImportTarget.WEEK.name) }
     val target = runCatching { ImportTarget.valueOf(targetName) }.getOrDefault(ImportTarget.WEEK)
-    var dateEpochDay by rememberSaveable {
-        mutableStateOf(viewModel.timeProvider.today().toEpochDay())
-    }
-    val selectedDate = remember(dateEpochDay) { LocalDate.ofEpochDay(dateEpochDay) }
-    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    val previewDateFormatter = remember { DateTimeFormatter.ofPattern("dd.MM") }
     val weekdays = stringArrayResource(R.array.weekdays_full)
     val context = LocalContext.current
+    val hasHeaderDays = parsed.lessons.any { it.fromHeader }
+    val dayGroups = parsed.lessons
+        .groupBy { if (it.fromHeader) "header:${it.date}" else DEFAULT_DAY_GROUP_KEY }
+        .toList()
+    var manualDateEpochDays by rememberSaveable {
+        mutableStateOf<Map<String, Long>>(emptyMap())
+    }
+    var pickerGroupKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val chosenDates: Map<String, LocalDate> = dayGroups.associate { (groupKey, entries) ->
+        val first = entries.first()
+        val autoDate = if (first.fromHeader) first.date else today
+        val manualDate = manualDateEpochDays[groupKey]?.let { LocalDate.ofEpochDay(it) }
+        groupKey to (manualDate ?: autoDate)
+    }
 
     var showScanner by rememberSaveable { mutableStateOf(false) }
     var scannedPayload by remember { mutableStateOf<WeekTemplatePayload?>(null) }
@@ -204,20 +218,22 @@ fun ImportScreen(
                 }
             }
         }
-        if (target == ImportTarget.DATE) {
+        if (target == ImportTarget.DATE && !hasHeaderDays) {
+            val defaultDate = chosenDates[DEFAULT_DAY_GROUP_KEY]
+                ?: manualDateEpochDays[DEFAULT_DAY_GROUP_KEY]?.let { LocalDate.ofEpochDay(it) }
+                ?: today
             OutlinedButton(
-                onClick = { showDatePicker = true },
+                onClick = { pickerGroupKey = DEFAULT_DAY_GROUP_KEY },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
                     text = stringResource(
                         R.string.import_date_value,
-                        dateFormatter.format(selectedDate),
+                        dateFormatter.format(defaultDate),
                     ),
                 )
             }
         }
-
         Text(
             text = stringResource(R.string.import_day),
             style = MaterialTheme.typography.bodyLarge,
@@ -248,27 +264,49 @@ fun ImportScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                parsed.lessons.forEach { entry ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.import_preview_day_line,
-                                weekdays[entry.dayOfWeek.value - 1],
-                                entry.lesson.number,
-                                entry.lesson.title,
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = "${formatMinuteOfDay(entry.lesson.startMinute)}–" +
-                                formatMinuteOfDay(entry.lesson.endMinute),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                dayGroups.forEach { (groupKey, entries) ->
+                    val chosenDate = chosenDates.getValue(groupKey)
+                    if (target == ImportTarget.DATE && hasHeaderDays) {
+                        OutlinedButton(
+                            onClick = { pickerGroupKey = groupKey },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.import_date_value,
+                                    dateFormatter.format(chosenDate),
+                                ),
+                            )
+                        }
+                    }
+                    entries.forEach { entry ->
+                        val displayDate = if (target == ImportTarget.DATE) {
+                            chosenDate
+                        } else {
+                            entry.date
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.import_preview_day_line_dated,
+                                    weekdays[displayDate.dayOfWeek.value - 1],
+                                    previewDateFormatter.format(displayDate),
+                                    entry.lesson.number,
+                                    entry.lesson.title,
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "${formatMinuteOfDay(entry.lesson.startMinute)}–" +
+                                    formatMinuteOfDay(entry.lesson.endMinute),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
@@ -302,21 +340,28 @@ fun ImportScreen(
         Button(
             onClick = {
                 val lessonsByDay = parsed.lessonsByDay()
+                val lessonsByDate = dayGroups
+                    .groupBy(
+                        keySelector = { (groupKey, _) -> chosenDates.getValue(groupKey) },
+                        valueTransform = { (_, entries) -> entries.map { it.lesson } },
+                    )
+                    .mapValues { (_, lists) -> lists.flatten().sortedBy { it.number } }
                 val onResult: (Int) -> Unit = { count ->
                     showMessage(
                         when {
                             count <= 0 -> context.getString(R.string.import_nothing)
-                            target == ImportTarget.DATE -> context.getString(
-                                R.string.import_saved_for_date,
-                                dateFormatter.format(selectedDate),
-                                count,
-                            )
+                            target == ImportTarget.DATE -> {
+                                val dates = lessonsByDate.keys.joinToString(", ") {
+                                    dateFormatter.format(it)
+                                }
+                                context.getString(R.string.import_saved_for_date, dates, count)
+                            }
                             else -> context.getString(R.string.import_saved, count)
                         },
                     )
                 }
                 if (target == ImportTarget.DATE) {
-                    viewModel.importTextScheduleForDate(selectedDate, lessonsByDay, onResult)
+                    viewModel.importTextScheduleForDates(lessonsByDate, onResult)
                 } else {
                     viewModel.importTextSchedule(lessonsByDay, onResult)
                 }
@@ -327,42 +372,47 @@ fun ImportScreen(
             Text(stringResource(R.string.import_save))
         }
 
-        if (showDatePicker) {
-            val datePickerState = rememberDatePickerState(
-                initialSelectedDateMillis = selectedDate
-                    .atStartOfDay(ZoneOffset.UTC)
-                    .toInstant()
-                    .toEpochMilli(),
-            )
-            DatePickerDialog(
-                onDismissRequest = { showDatePicker = false },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            datePickerState.selectedDateMillis?.let { millis ->
-                                dateEpochDay = Instant.ofEpochMilli(millis)
-                                    .atZone(ZoneOffset.UTC)
-                                    .toLocalDate()
-                                    .toEpochDay()
-                            }
-                            showDatePicker = false
-                        },
-                    ) {
-                        Text(stringResource(R.string.action_save))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showDatePicker = false }) {
-                        Text(stringResource(R.string.action_cancel))
-                    }
-                },
-            ) {
-                DatePicker(state = datePickerState)
-            }
-        }
-
         // Предупреждение о полной замене уже показано выше; кнопка выключена,
         // пока парсер не нашёл ни одной валидной строки.
+    }
+
+    val activePickerKey = pickerGroupKey
+    if (activePickerKey != null) {
+        val initialDate = chosenDates[activePickerKey]
+            ?: manualDateEpochDays[activePickerKey]?.let { LocalDate.ofEpochDay(it) }
+            ?: today
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = initialDate
+                .atStartOfDay(ZoneOffset.UTC)
+                .toInstant()
+                .toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { pickerGroupKey = null },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val picked = Instant.ofEpochMilli(millis)
+                                .atZone(ZoneOffset.UTC)
+                                .toLocalDate()
+                            manualDateEpochDays = manualDateEpochDays +
+                                (activePickerKey to picked.toEpochDay())
+                        }
+                        pickerGroupKey = null
+                    },
+                ) {
+                    Text(stringResource(R.string.action_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pickerGroupKey = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        ) {
+            DatePicker(state = datePickerState)
+        }
     }
 
     if (showScanner) {

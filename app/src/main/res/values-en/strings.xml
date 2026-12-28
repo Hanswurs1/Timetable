@@ -469,13 +469,14 @@
     <string name="import_preview_title">Preview</string>
     <string name="import_preview_empty">No lessons found yet.</string>
     <string name="import_preview_day_line">%1$s · #%2$d · %3$s</string>
+    <string name="import_preview_day_line_dated">%1$s, %2$s · #%3$d · %4$s</string>
     <string name="import_issue_line">Line %1$d: %2$s</string>
     <string name="import_issue_unparsed">could not parse the line</string>
     <string name="import_issue_time">invalid time</string>
     <string name="import_issue_duplicate">duplicate lesson number</string>
     <string name="import_issue_title">lesson title is empty</string>
     <string name="import_replace_warning">Active-shift lessons for these days will be replaced. Bell times will be updated and shared by every day in the shift.</string>
-    <string name="import_replace_warning_date">Lessons will be replaced only for the selected date (one-off replacement); the weekly schedule stays unchanged.</string>
+    <string name="import_replace_warning_date">Lessons will be replaced only for the dates shown in the preview (one-off replacements); the weekly schedule stays unchanged.</string>
     <string name="import_target">Import target</string>
     <string name="import_mode_week">To week</string>
     <string name="import_mode_date">To date</string>

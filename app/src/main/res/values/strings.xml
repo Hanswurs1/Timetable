@@ -482,13 +482,14 @@
     <string name="import_preview_title">Предпросмотр</string>
     <string name="import_preview_empty">Пока не найдено ни одного урока.</string>
     <string name="import_preview_day_line">%1$s · %2$d-й · %3$s</string>
+    <string name="import_preview_day_line_dated">%1$s, %2$s · %3$d-й · %4$s</string>
     <string name="import_issue_line">Строка %1$d: %2$s</string>
     <string name="import_issue_unparsed">не удалось разобрать строку</string>
     <string name="import_issue_time">некорректное время</string>
     <string name="import_issue_duplicate">повторяющийся номер урока</string>
     <string name="import_issue_title">пустое название урока</string>
     <string name="import_replace_warning">Уроки выбранной смены в этих днях будут заменены. Время звонков обновится и применится ко всем дням смены.</string>
-    <string name="import_replace_warning_date">Уроки будут заменены только на выбранную дату (разовая замена); расписание недели не изменится.</string>
+    <string name="import_replace_warning_date">Уроки будут заменены только на даты из предпросмотра (разовые замены); расписание недели не изменится.</string>
     <string name="import_target">Куда импортировать</string>
     <string name="import_mode_week">В неделю</string>
     <string name="import_mode_date">На дату</string>

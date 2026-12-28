@@ -4,10 +4,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
+import java.time.LocalDate
 
 class TimetableTextParserTest {
 
     private val parser = TimetableTextParser()
+    private val monday = LocalDate.of(2026, 12, 28)
 
     @Test
     fun `parses numbered lessons for the default day`() {
@@ -158,5 +160,138 @@ class TimetableTextParserTest {
 
         assertTrue(result.issues.isEmpty())
         assertEquals(24 * 60, result.lessons.single().lesson.endMinute)
+    }
+
+    @Test
+    fun `weekday headers get nearest upcoming dates`() {
+        val result = parser.parse(
+            """
+            |Вторник:
+            |1. Математика 8:00-8:45
+            |Понедельник
+            |1. Алгебра 8:00-8:45
+            |Воскресенье
+            |1. Физика 9:00-9:45
+            """.trimMargin(),
+            DayOfWeek.MONDAY,
+            monday,
+        )
+
+        assertTrue(result.issues.isEmpty())
+        assertEquals(
+            listOf(
+                LocalDate.of(2026, 12, 28),
+                LocalDate.of(2026, 12, 29),
+                LocalDate.of(2027, 1, 3),
+            ),
+            result.lessons.map { it.date },
+        )
+        assertEquals(
+            listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.SUNDAY),
+            result.lessons.map { it.dayOfWeek },
+        )
+    }
+
+    @Test
+    fun `week text resolves monday through sunday to seven upcoming dates`() {
+        val result = parser.parse(
+            """
+            |Понедельник
+            |1. Математика 8:00-8:45
+            |Вторник
+            |1. Физика 8:00-8:45
+            |Среда
+            |1. Химия 8:00-8:45
+            |Четверг
+            |1. История 8:00-8:45
+            |Пятница
+            |1. Русский 8:00-8:45
+            |Суббота
+            |1. Музыка 8:00-8:45
+            |Воскресенье
+            |1. Рисование 8:00-8:45
+            """.trimMargin(),
+            DayOfWeek.MONDAY,
+            monday,
+        )
+
+        assertTrue(result.issues.isEmpty())
+        assertEquals(
+            (0L..6L).map { monday.plusDays(it) },
+            result.lessonsByDate().keys.toList(),
+        )
+    }
+
+    @Test
+    fun `explicit date header wins over weekday`() {
+        val numeric = parser.parse(
+            """
+            |Понедельник, 29.12
+            |1. Математика 8:00-8:45
+            |29 декабря
+            |2. Физика 9:45-10:30
+            """.trimMargin(),
+            DayOfWeek.MONDAY,
+            monday,
+        )
+
+        assertTrue(numeric.issues.isEmpty())
+        assertEquals(
+            listOf(LocalDate.of(2026, 12, 29), LocalDate.of(2026, 12, 29)),
+            numeric.lessons.map { it.date },
+        )
+        assertEquals(
+            listOf(DayOfWeek.TUESDAY, DayOfWeek.TUESDAY),
+            numeric.lessons.map { it.dayOfWeek },
+        )
+    }
+
+    @Test
+    fun `explicit date without year rolls over to next year when already passed`() {
+        val result = parser.parse(
+            """
+            |1 января
+            |1. Математика 8:00-8:45
+            """.trimMargin(),
+            DayOfWeek.MONDAY,
+            monday,
+        )
+
+        assertTrue(result.issues.isEmpty())
+        assertEquals(LocalDate.of(2027, 1, 1), result.lessons.single().date)
+    }
+
+    @Test
+    fun `lessons without a header use default day resolved date`() {
+        val result = parser.parse(
+            "1. Математика 8:00-8:45",
+            DayOfWeek.WEDNESDAY,
+            monday,
+        )
+
+        assertTrue(result.issues.isEmpty())
+        assertEquals(LocalDate.of(2026, 12, 30), result.lessons.single().date)
+        assertEquals(false, result.lessons.single().fromHeader)
+    }
+
+    @Test
+    fun `header days mark lessons as prefilled from header`() {
+        val result = parser.parse(
+            """
+            |Вторник:
+            |1. Математика 8:00-8:45
+            |29 декабря
+            |2. Физика 9:45-10:30
+            """.trimMargin(),
+            DayOfWeek.MONDAY,
+            monday,
+        )
+
+        assertTrue(result.issues.isEmpty())
+        assertEquals(listOf(true, true), result.lessons.map { it.fromHeader })
+        assertEquals(
+            listOf(LocalDate.of(2026, 12, 29), LocalDate.of(2026, 12, 29)),
+            result.lessons.map { it.date },
+        )
     }
 }
