@@ -11,8 +11,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Инструментальные проверки Room-миграций 1→5: каждая ступень сверяется с
- * экспортированной схемой, а полный переход 1→5 сохраняет пользовательские
+ * Инструментальные проверки Room-миграций 1→6: каждая ступень сверяется с
+ * экспортированной схемой, а полный переход 1→6 сохраняет пользовательские
  * данные и добавляет новые таблицы. Запускается только на устройстве/эмуляторе
  * (`connectedDebugAndroidTest`); в CI без устройства компилируется, но не
  * исполняется.
@@ -31,6 +31,7 @@ class TimetableMigrationTest {
         TimetableDatabase.MIGRATION_2_3,
         TimetableDatabase.MIGRATION_3_4,
         TimetableDatabase.MIGRATION_4_5,
+        TimetableDatabase.MIGRATION_5_6,
     )
 
     @Test
@@ -66,17 +67,25 @@ class TimetableMigrationTest {
             true,
             TimetableDatabase.MIGRATION_4_5,
         ).close()
+
+        helper.createDatabase("migration-step-5-6.db", 5).close()
+        helper.runMigrationsAndValidate(
+            "migration-step-5-6.db",
+            6,
+            true,
+            TimetableDatabase.MIGRATION_5_6,
+        ).close()
     }
 
     @Test
-    fun migration1To5PreservesLegacyDataAndCreatesNewTables() {
-        val dbName = "migration-1-to-5.db"
+    fun migration1To6PreservesLegacyDataAndCreatesNewTables() {
+        val dbName = "migration-1-to-6.db"
         helper.createDatabase(dbName, 1).apply {
             insertV1Fixtures()
             close()
         }
 
-        val db = helper.runMigrationsAndValidate(dbName, 5, true, *allMigrations)
+        val db = helper.runMigrationsAndValidate(dbName, 6, true, *allMigrations)
 
         db.assertQuery(
             sql = "SELECT profileId, title, room FROM lessons WHERE id = 'l1'",
@@ -107,11 +116,12 @@ class TimetableMigrationTest {
         }
 
         db.assertQuery(
-            sql = "SELECT profileId, title FROM holidays WHERE id = 'h1'",
+            sql = "SELECT profileId, title, applyToAll FROM holidays WHERE id = 'h1'",
         ) { cursor ->
             assertTrue(cursor.moveToFirst())
             assertEquals("main", cursor.getString(0))
             assertEquals("Holiday", cursor.getString(1))
+            assertEquals(0, cursor.getInt(2))
         }
 
         db.assertQuery(

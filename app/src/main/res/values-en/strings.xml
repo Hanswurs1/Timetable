@@ -183,6 +183,9 @@
     <string name="exceptions_title_field">Title</string>
     <string name="exceptions_start">Start</string>
     <string name="exceptions_end">End</string>
+    <string name="exceptions_holiday_scope">Apply to schedule</string>
+    <string name="exceptions_holiday_scope_active">Active schedule</string>
+    <string name="exceptions_holiday_scope_both">Both schedules</string>
 
     <string name="language_title">Language</string>
     <string name="language_system">System</string>

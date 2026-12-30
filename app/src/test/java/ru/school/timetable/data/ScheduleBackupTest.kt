@@ -1,6 +1,7 @@
 package ru.school.timetable.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -96,6 +97,28 @@ class ScheduleBackupTest {
         val decoded = ScheduleCodec.decode(ScheduleCodec.encode(legacy))
         assertEquals(1, decoded.schemaVersion)
         assertTrue(decoded.bellTimes.isEmpty())
+    }
+
+    @Test
+    fun `legacy holiday without scope decodes as active only`() {
+        val encoded = ScheduleCodec.encode(backup.copy(schemaVersion = 4))
+        val raw = encoded.replace(
+            Regex(",\\s*\"applyToAll\"\\s*:\\s*false"),
+            "",
+        )
+        val decoded = ScheduleCodec.decode(raw)
+        assertEquals(4, decoded.schemaVersion)
+        assertFalse(decoded.holidays.single().applyToAll)
+    }
+
+    @Test
+    fun `holiday scope survives backup round trip`() {
+        val value = backup.copy(
+            holidays = backup.holidays.map { it.copy(applyToAll = true) },
+        )
+        val decoded = ScheduleCodec.decode(ScheduleCodec.encode(value))
+        assertEquals(value, decoded)
+        assertTrue(decoded.holidays.single().applyToAll)
     }
 
     @Test

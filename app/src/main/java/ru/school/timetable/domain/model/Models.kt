@@ -113,6 +113,16 @@ data class HolidayRange(
     fun contains(date: LocalDate): Boolean = !date.isBefore(start) && !date.isAfter(end)
 }
 
+/** Область применения каникул: только активное расписание или все расписания. */
+enum class HolidayScope { ACTIVE, BOTH }
+
+/** Проверяет, применяются ли каникулы области [scope] к профилю [targetProfileId]. */
+fun holidayScopeAppliesTo(
+    scope: HolidayScope,
+    ownerProfileId: String,
+    targetProfileId: String,
+): Boolean = scope == HolidayScope.BOTH || ownerProfileId == targetProfileId
+
 enum class DateOverrideKind {
     DAY_OFF,
     CANCEL_LESSONS,

@@ -190,6 +190,9 @@
     <string name="exceptions_title_field">Название</string>
     <string name="exceptions_start">Начало</string>
     <string name="exceptions_end">Конец</string>
+    <string name="exceptions_holiday_scope">Применять к расписанию</string>
+    <string name="exceptions_holiday_scope_active">Активное расписание</string>
+    <string name="exceptions_holiday_scope_both">Оба расписания</string>
 
     <!-- Язык -->
     <string name="language_title">Язык</string>

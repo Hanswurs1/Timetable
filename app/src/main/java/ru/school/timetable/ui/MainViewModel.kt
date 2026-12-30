@@ -30,6 +30,7 @@ import ru.school.timetable.data.prefs.ThemeMode
 import ru.school.timetable.domain.model.BellTime
 import ru.school.timetable.domain.model.DateOverride
 import ru.school.timetable.domain.model.HolidayRange
+import ru.school.timetable.domain.model.HolidayScope
 import ru.school.timetable.domain.model.Homework
 import ru.school.timetable.domain.model.ImportLesson
 import ru.school.timetable.domain.model.Lesson
@@ -313,9 +314,10 @@ class MainViewModel(
             .onFailure { AppLog.w(TAG, "Deleting teacher failed", it) }
     }
 
-    fun saveHoliday(range: HolidayRange) = viewModelScope.launch {
-        mutateSchedule("save holiday") { timetableRepository.setHoliday(range) }
-    }
+    fun saveHoliday(range: HolidayRange, scope: HolidayScope = HolidayScope.ACTIVE) =
+        viewModelScope.launch {
+            mutateSchedule("save holiday") { timetableRepository.setHoliday(range, scope) }
+        }
 
     fun deleteHoliday(id: String) = viewModelScope.launch {
         mutateSchedule("delete holiday") { timetableRepository.removeHoliday(id) }

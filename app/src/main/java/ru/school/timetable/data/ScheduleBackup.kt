@@ -47,6 +47,7 @@ data class BackupHolidayDto(
     val startEpochDay: Long,
     val endEpochDay: Long,
     val profileId: String = "main",
+    val applyToAll: Boolean = false,
 )
 
 @Serializable
@@ -131,8 +132,8 @@ data class WeekTemplatePayload(
 
 @Serializable
 data class ScheduleBackup(
-    /** 4 — звонки по дням недели; 3 — профили, ДЗ, заметки и преподаватели; 2 — звонки; 1 — старый формат. */
-    val schemaVersion: Int = 4,
+    /** 5 — область применения каникул; 4 — звонки по дням недели; 3 — профили, ДЗ, заметки и преподаватели; 2 — звонки; 1 — старый формат. */
+    val schemaVersion: Int = 5,
     val exportedAtEpochMillis: Long,
     val weekdays: List<BackupWeekdayDto> = emptyList(),
     val lessons: List<BackupLessonDto> = emptyList(),
@@ -163,7 +164,7 @@ object ScheduleCodec {
 
     fun decode(raw: String): ScheduleBackup {
         val value = json.decodeFromString(ScheduleBackup.serializer(), raw)
-        require(value.schemaVersion in 1..4) { "Unsupported backup schema version: ${value.schemaVersion}" }
+        require(value.schemaVersion in 1..5) { "Unsupported backup schema version: ${value.schemaVersion}" }
         require(value.meta.weekAAnchorEpochDay in validEpochDayRange) { "Invalid metadata" }
         require(value.meta.activeShift in validShifts) { "Invalid metadata" }
         require(value.weekdays.all { it.dayOfWeek in 1..7 }) { "Invalid weekday in backup" }

@@ -24,7 +24,7 @@ interface TimetableDao {
     @Query("SELECT * FROM bell_times WHERE profileId = :profileId ORDER BY shift, number, dayOfWeek")
     fun observeBellTimes(profileId: String): Flow<List<BellTimeEntity>>
 
-    @Query("SELECT * FROM holidays WHERE profileId = :profileId ORDER BY startEpochDay")
+    @Query("SELECT * FROM holidays WHERE profileId = :profileId OR applyToAll = 1 ORDER BY startEpochDay")
     fun observeHolidays(profileId: String): Flow<List<HolidayEntity>>
 
     @Query("SELECT * FROM date_overrides WHERE profileId = :profileId ORDER BY dateEpochDay")
@@ -81,7 +81,7 @@ interface TimetableDao {
     @Query("SELECT * FROM bell_times WHERE profileId = :profileId ORDER BY shift, number, dayOfWeek")
     suspend fun getBellTimes(profileId: String): List<BellTimeEntity>
 
-    @Query("SELECT * FROM holidays WHERE profileId = :profileId ORDER BY startEpochDay")
+    @Query("SELECT * FROM holidays WHERE profileId = :profileId OR applyToAll = 1 ORDER BY startEpochDay")
     suspend fun getHolidays(profileId: String): List<HolidayEntity>
 
     @Query("SELECT * FROM date_overrides WHERE profileId = :profileId ORDER BY dateEpochDay")

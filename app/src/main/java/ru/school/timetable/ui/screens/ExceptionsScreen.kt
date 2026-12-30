@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,6 +40,7 @@ import ru.school.timetable.core.localDateAt
 import ru.school.timetable.domain.ScheduleEngine
 import ru.school.timetable.domain.model.DateOverrideKind
 import ru.school.timetable.domain.model.HolidayRange
+import ru.school.timetable.domain.model.HolidayScope
 import ru.school.timetable.domain.model.Lesson
 import ru.school.timetable.domain.model.Timetable
 import ru.school.timetable.domain.model.WeekParity
@@ -309,7 +313,7 @@ fun ExceptionsScreen(
             invalidRangeMessage = msgInvalidRange,
             initialStart = today,
             onDismiss = { showHolidayDialog = false },
-            onSave = { title, start, end ->
+            onSave = { title, start, end, scope ->
                 viewModel.saveHoliday(
                     HolidayRange(
                         id = UUID.randomUUID().toString(),
@@ -317,6 +321,7 @@ fun ExceptionsScreen(
                         start = start,
                         end = end,
                     ),
+                    scope = scope,
                 )
                 showHolidayDialog = false
                 showMessage(msgHolidayAdded)
@@ -537,11 +542,12 @@ private fun AddHolidayDialog(
     invalidRangeMessage: String,
     initialStart: LocalDate,
     onDismiss: () -> Unit,
-    onSave: (String, LocalDate, LocalDate) -> Unit,
+    onSave: (String, LocalDate, LocalDate, HolidayScope) -> Unit,
 ) {
     var title by remember { mutableStateOf("") }
     var start by remember { mutableStateOf(initialStart) }
     var end by remember { mutableStateOf(initialStart.plusDays(7)) }
+    var scope by remember { mutableStateOf(HolidayScope.ACTIVE) }
     val invalid = end.isBefore(start)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -568,6 +574,41 @@ private fun AddHolidayDialog(
                     date = end,
                     onDateChange = { end = it },
                 )
+                Text(
+                    text = stringResource(R.string.exceptions_holiday_scope),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    HolidayScope.values().forEach { option ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = scope == option,
+                                    onClick = { scope = option },
+                                    role = Role.RadioButton,
+                                )
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = scope == option,
+                                onClick = null,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = when (option) {
+                                    HolidayScope.ACTIVE ->
+                                        stringResource(R.string.exceptions_holiday_scope_active)
+                                    HolidayScope.BOTH ->
+                                        stringResource(R.string.exceptions_holiday_scope_both)
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
                 if (invalid) {
                     Text(
                         text = invalidRangeMessage,
@@ -579,7 +620,7 @@ private fun AddHolidayDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(title.trim(), start, end) },
+                onClick = { onSave(title.trim(), start, end, scope) },
                 enabled = title.isNotBlank() && !invalid,
             ) {
                 Text(stringResource(R.string.action_save))

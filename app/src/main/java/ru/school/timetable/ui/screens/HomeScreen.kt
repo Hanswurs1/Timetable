@@ -62,6 +62,8 @@ import ru.school.timetable.core.localDateAt
 import ru.school.timetable.data.ProfileTimetable
 import ru.school.timetable.domain.CombinedScheduleEngine
 import ru.school.timetable.domain.ScheduleEngine
+import ru.school.timetable.domain.activeHolidayCountdown
+import ru.school.timetable.domain.formatHolidayCountdown
 import ru.school.timetable.domain.model.DayKind
 import ru.school.timetable.domain.model.DayState
 import ru.school.timetable.domain.model.Homework
@@ -145,6 +147,9 @@ fun HomeScreen(
     }
     val state = remember(combinedEngine, now) { combinedEngine.stateAt(now, zone).state }
     val today = remember(now, zone) { localDateAt(now, zone) }
+    val holidayCountdown = remember(snapshot.holidays, today) {
+        activeHolidayCountdown(snapshot.holidays, today)
+    }
     var showParallelDialog by rememberSaveable { mutableStateOf(false) }
 
     val notificationGranted = rememberSystemState { notificationsGranted(context) }
@@ -174,6 +179,15 @@ fun HomeScreen(
             onSelect = viewModel::setActiveProfile,
             onEditParallel = { showParallelDialog = true },
         )
+
+        if (holidayCountdown != null) {
+            HolidayCountdownCard(
+                text = formatHolidayCountdown(
+                    countdown = holidayCountdown,
+                    languageTag = Locale.getDefault().language,
+                ),
+            )
+        }
 
         HeroCard(
             state = state,
@@ -286,6 +300,23 @@ fun HomeScreen(
                 viewModel.updateParallelProfiles(ids)
                 showParallelDialog = false
             },
+        )
+    }
+}
+
+@Composable
+private fun HolidayCountdownCard(text: String) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
     }
 }

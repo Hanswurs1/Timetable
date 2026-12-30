@@ -22,7 +22,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TeacherEntity::class,
         WeekTemplateEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class TimetableDatabase : RoomDatabase() {
@@ -334,13 +334,33 @@ abstract class TimetableDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Схема 6 добавляет каникулам область применения. Старые записи уже
+         * привязаны к профилю (profileId) и остаются per-schedule: новая
+         * колонка получает значение по умолчанию 0 («только активное»), поэтому
+         * видимое поведение и старые данные не меняются.
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `holidays` ADD COLUMN `applyToAll` INTEGER NOT NULL DEFAULT 0",
+                )
+            }
+        }
+
         fun create(context: Context): TimetableDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 TimetableDatabase::class.java,
                 "timetable.db",
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(
+                    MIGRATION_1_2,
+                    MIGRATION_2_3,
+                    MIGRATION_3_4,
+                    MIGRATION_4_5,
+                    MIGRATION_5_6,
+                )
                 .build()
     }
 }

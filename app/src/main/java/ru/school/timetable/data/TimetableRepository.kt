@@ -31,6 +31,7 @@ import ru.school.timetable.domain.model.DateOverride
 import ru.school.timetable.domain.model.DateOverrideKind
 import ru.school.timetable.domain.model.DaySchedule
 import ru.school.timetable.domain.model.HolidayRange
+import ru.school.timetable.domain.model.HolidayScope
 import ru.school.timetable.domain.model.Homework
 import ru.school.timetable.domain.model.HomeworkKind
 import ru.school.timetable.domain.model.ImportLesson
@@ -42,6 +43,7 @@ import ru.school.timetable.domain.model.Teacher
 import ru.school.timetable.domain.model.Timetable
 import ru.school.timetable.domain.model.WeekParity
 import ru.school.timetable.domain.model.WeekTemplate
+import ru.school.timetable.domain.model.holidayScopeAppliesTo
 import ru.school.timetable.domain.model.resolveBellTime
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -136,7 +138,13 @@ class TimetableRepository(
                     profileId = profile.id,
                     weekdays = weekdaysLessons.first.filter { it.profileId == profile.id },
                     lessons = weekdaysLessons.second.filter { it.profileId == profile.id },
-                    holidays = holidaysOverrides.first.filter { it.profileId == profile.id },
+                    holidays = holidaysOverrides.first.filter { holiday ->
+                        holidayScopeAppliesTo(
+                            scope = if (holiday.applyToAll) HolidayScope.BOTH else HolidayScope.ACTIVE,
+                            ownerProfileId = holiday.profileId,
+                            targetProfileId = profile.id,
+                        )
+                    },
                     overrides = holidaysOverrides.second.filter { it.profileId == profile.id },
                     meta = meta,
                     bells = bellsTeachers.first.filter { it.profileId == profile.id },
@@ -658,7 +666,10 @@ class TimetableRepository(
         )
     }
 
-    suspend fun setHoliday(range: HolidayRange) = withContext(ioDispatcher) {
+    suspend fun setHoliday(
+        range: HolidayRange,
+        scope: HolidayScope = HolidayScope.ACTIVE,
+    ) = withContext(ioDispatcher) {
         require(!range.end.isBefore(range.start)) { "Holiday end is before start" }
         dao.upsertHoliday(
             HolidayEntity(
@@ -667,6 +678,7 @@ class TimetableRepository(
                 title = range.title,
                 startEpochDay = range.start.toEpochDay(),
                 endEpochDay = range.end.toEpochDay(),
+                applyToAll = scope == HolidayScope.BOTH,
             ),
         )
     }
@@ -1070,7 +1082,14 @@ class TimetableRepository(
             BackupLessonDto(it.dayOfWeek, it.toDto(bells, teachers, it.dayOfWeek), it.profileId)
         }
         val holidays = dao.getAllHolidays().map {
-            BackupHolidayDto(it.id, it.title, it.startEpochDay, it.endEpochDay, it.profileId)
+            BackupHolidayDto(
+                id = it.id,
+                title = it.title,
+                startEpochDay = it.startEpochDay,
+                endEpochDay = it.endEpochDay,
+                profileId = it.profileId,
+                applyToAll = it.applyToAll,
+            )
         }
         val overrides = dao.getAllOverrides().map {
             val bells = bellTimes[it.profileId].orEmpty()
@@ -1226,7 +1245,14 @@ class TimetableRepository(
             )
             dao.upsertHolidays(
                 backup.holidays.map {
-                    HolidayEntity(it.id, it.profileId, it.title, it.startEpochDay, it.endEpochDay)
+                    HolidayEntity(
+                        id = it.id,
+                        profileId = it.profileId,
+                        title = it.title,
+                        startEpochDay = it.startEpochDay,
+                        endEpochDay = it.endEpochDay,
+                        applyToAll = it.applyToAll,
+                    )
                 },
             )
             backup.overrides.forEach { item ->

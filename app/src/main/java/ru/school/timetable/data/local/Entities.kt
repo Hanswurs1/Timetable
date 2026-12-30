@@ -1,5 +1,6 @@
 package ru.school.timetable.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -63,6 +64,8 @@ data class HolidayEntity(
     val title: String,
     val startEpochDay: Long,
     val endEpochDay: Long,
+    @ColumnInfo(defaultValue = "0")
+    val applyToAll: Boolean = false,
 )
 
 @Entity(
